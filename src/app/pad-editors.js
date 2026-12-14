@@ -10,7 +10,8 @@ import { savePadMap, padCollisions, setLearnSlot, DEFAULT_PAD_CHANNEL } from '..
 import { openSoundBrowser, openKitBrowser } from './sound-browser.js';
 
 export function createPadEditors(deps) {
-  const { renderPads, padLabel, pitchOct, PITCH_LABELS } = deps;
+  const { renderPads: renderPadsDep, padLabel, pitchOct, PITCH_LABELS } = deps;
+  const renderPads = () => renderPadsDep();
 
 function padVoiceField(entry, bankId) {
   const chordOpts = chordNameOptions(theory.chordsJson, theory.chordsTheory);
