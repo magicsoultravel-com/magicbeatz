@@ -122,7 +122,7 @@ const { renderPadEditors } = createPadEditors({ renderPads, padLabel, pitchOct, 
 
 const performClock = createPerformClock({
   getBpm: () => getBpm(),
-  getRateId: () => (keysPerform.arp.enabled ? keysPerform.arp.rate : keysPerform.repeat.rate),
+  getRateId: () => (S.keysPerform.arp.enabled ? S.keysPerform.arp.rate : S.keysPerform.repeat.rate),
   onStep: (when) => performStep(when),
 });
 
@@ -146,7 +146,7 @@ function laneSlotsFromProject(length) {
   return arrangerLanesToSlots(S.project.arranger, length || arrangeBarCount());
 }
 function reloadArrangerLanes() {
-  arrangerLanes = laneSlotsFromProject(arrangeBarCount());
+  S.arrangerLanes = laneSlotsFromProject(arrangeBarCount());
 }
 
 function resizeSlotArray(slots, length) {
@@ -155,7 +155,7 @@ function resizeSlotArray(slots, length) {
 
 /** One past the last painted bar, ignoring trailing rests. */
 function arrangeContentBars() {
-  return arrangerLanes.reduce((max, lane) => {
+  return S.arrangerLanes.reduce((max, lane) => {
     let end = 0;
     lane.slots.forEach((value, index) => {
       if (value) end = index + 1;
@@ -165,25 +165,25 @@ function arrangeContentBars() {
 }
 
 function persist() {
-  const longest = arrangerLanes.reduce(
+  const longest = S.arrangerLanes.reduce(
     (max, lane) => Math.max(max, lane.slots?.length || 0),
     0,
   );
   const bars = normalizeArrangeBars(longest || arrangeBarCount() || 1);
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: resizeSlotArray(lane.slots, bars),
   }));
   S.project.arrangeBars = bars;
-  S.project.arranger = arrangerSlotsToLanes(arrangerLanes);
+  S.project.arranger = arrangerSlotsToLanes(S.arrangerLanes);
   saveMbzProject(S.project);
   updateProjectNote();
 }
 function updateProjectNote() {
   const pat = activePattern();
   const mode = S.project.playMode === 'song' ? 'song' : 'live';
-  const queued = queuedPatternId
-    ? ` → ${S.project.patterns.find((p) => p.id === queuedPatternId)?.name || '?'}`
+  const queued = S.queuedPatternId
+    ? ` → ${S.project.patterns.find((p) => p.id === S.queuedPatternId)?.name || '?'}`
     : '';
   projectNote.textContent = `project: magicbeatz-v6 bpm ${S.project.bpm} · ${mode} · ${pat?.name || '?'}${queued}${imported ? ' imported from suite' : ''}`;
 }
@@ -196,22 +196,22 @@ function resetProjectUiForImport() {
   if (transport.isRunning()) onTransportStopped();
   else cancelCountIn();
   transport.stop();
-  playbackUiActive = false;
+  S.playbackUiActive = false;
   S.capturing = false;
-  recordBuffer = [];
+  S.recordBuffer = [];
   setPlaying(false);
-  queuedPatternId = null;
-  songPlayingPatternIds = new Set();
-  renamePatternId = null;
-  trackPopoverId = null;
+  S.queuedPatternId = null;
+  S.songPlayingPatternIds = new Set();
+  S.renamePatternId = null;
+  S.trackPopoverId = null;
   closeTrackPopover({ notify: false });
-  arrangePaint = null;
-  launchPads = false;
-  selectedCell = null;
-  takeSnapshot = null;
-  lastTake = null;
-  capturePass = 0;
-  captureNotes = 0;
+  S.arrangePaint = null;
+  S.launchPads = false;
+  S.selectedCell = null;
+  S.takeSnapshot = null;
+  S.lastTake = null;
+  S.capturePass = 0;
+  S.captureNotes = 0;
   updateUndoButton();
 }
 
@@ -280,7 +280,7 @@ function playheadMarks(step) {
 function schedulePlayhead(when, localStep) {
   const delay = Math.max(0, (when - getAudioContext().currentTime) * 1000 - 8);
   window.setTimeout(() => {
-    if (!playbackUiActive) return;
+    if (!S.playbackUiActive) return;
     clearPlayheadMarks();
     playheadMarks(localStep).forEach((c) => c.classList.add('is-playhead'));
   }, delay);
@@ -308,7 +308,7 @@ function ensureArrangeSlotVisible(cell) {
 function scheduleArrangePlayhead(when, slotIndex, stepInSlot = 0) {
   const delay = Math.max(0, (when - getAudioContext().currentTime) * 1000 - 8);
   window.setTimeout(() => {
-    if (!playbackUiActive || S.project.playMode !== 'song') return;
+    if (!S.playbackUiActive || S.project.playMode !== 'song') return;
     arrangeEl?.querySelectorAll('.mbz-slot.is-playhead').forEach((c) => c.classList.remove('is-playhead'));
     const cells = arrangeEl
       ? [...arrangeEl.querySelectorAll(`.mbz-slot[data-slot="${slotIndex}"]`)]
@@ -351,7 +351,7 @@ function clearPlayheads() {
 function scheduleGridClear(when) {
   const delay = Math.max(0, (when - getAudioContext().currentTime) * 1000 - 8);
   window.setTimeout(() => {
-    if (!playbackUiActive) return;
+    if (!S.playbackUiActive) return;
     clearPlayheadMarks();
   }, delay);
 }
@@ -379,10 +379,10 @@ function playPatternChannels(pat, idx, when) {
 
 function setSoundingPatterns(ids) {
   const next = new Set(ids);
-  const same = next.size === songPlayingPatternIds.size
-    && [...next].every((id) => songPlayingPatternIds.has(id));
+  const same = next.size === S.songPlayingPatternIds.size
+    && [...next].every((id) => S.songPlayingPatternIds.has(id));
   if (same) return;
-  songPlayingPatternIds = next;
+  S.songPlayingPatternIds = next;
   renderSession();
 }
 
@@ -428,14 +428,14 @@ const transport = createStepTransport({
       // its slots have mixed lengths, so per-pass folding would be wrong.
       if (S.capturing && S.project.playMode !== 'song') {
         commitCapture({ until: when, pass: true });
-        captureOrigin = when;
+        S.captureOrigin = when;
       }
-      loopOriginTime = when;
+      S.loopOriginTime = when;
     }
     // Metronome: one click + one light per beat, accent on beat 1 of the bar.
     const beat = beatInfoForStep(stepIndex, getBeats());
     if (beat.isBeat) {
-      if (metronomePrefs.enabled) fireMetronomeClick(when, beat.isAccent);
+      if (S.metronomePrefs.enabled) fireMetronomeClick(when, beat.isAccent);
       scheduleMetronomeBeat(when, beat.beatIndex);
     }
     if (S.project.playMode === 'song') {
@@ -445,16 +445,16 @@ const transport = createStepTransport({
     // Live mode: consume a queued clip at the next bar boundary so the
     // new pattern restarts cleanly on its step 0.
     let idx = stepIndex;
-    if (queuedPatternId && stepIndex % Math.max(1, stepsPerBar(getBeats())) === 0) {
-      if (S.project.patterns.some((p) => p.id === queuedPatternId)
-        && queuedPatternId !== S.project.activePatternId) {
-        setActivePattern(queuedPatternId);
+    if (S.queuedPatternId && stepIndex % Math.max(1, stepsPerBar(getBeats())) === 0) {
+      if (S.project.patterns.some((p) => p.id === S.queuedPatternId)
+        && S.queuedPatternId !== S.project.activePatternId) {
+        setActivePattern(S.queuedPatternId);
         if (idx !== 0) {
           transport.setStep(0);
           idx = 0;
         }
       }
-      queuedPatternId = null;
+      S.queuedPatternId = null;
       renderSession();
     }
     const pat = activePattern();
@@ -476,7 +476,7 @@ function setPlaying(playing) {
 
 /** Paint the staff toggle + the grid pane's view flag (called from renderGrid). */
 function renderGridViewButton() {
-  const on = gridView === 'staff';
+  const on = S.gridView === 'staff';
   if (staffViewBtn) {
     staffViewBtn.classList.toggle('is-on', on);
     staffViewBtn.setAttribute('aria-pressed', String(on));
@@ -491,7 +491,7 @@ function renderGridViewButton() {
 /** Paint the mute button + one light per beat of the current signature. */
 function renderMetronome() {
   const beats = getBeats();
-  if (metroDotsEl && metroDotCount !== beats) {
+  if (metroDotsEl && S.metroDotCount !== beats) {
     metroDotsEl.innerHTML = '';
     for (let i = 0; i < beats; i += 1) {
       const dot = document.createElement('i');
@@ -499,16 +499,16 @@ function renderMetronome() {
       dot.dataset.beat = String(i);
       metroDotsEl.appendChild(dot);
     }
-    metroDotCount = beats;
+    S.metroDotCount = beats;
   }
   if (metroBtn) {
-    metroBtn.classList.toggle('is-on', metronomePrefs.enabled);
-    metroBtn.setAttribute('aria-pressed', String(metronomePrefs.enabled));
-    metroBtn.title = metronomePrefs.enabled
+    metroBtn.classList.toggle('is-on', S.metronomePrefs.enabled);
+    metroBtn.setAttribute('aria-pressed', String(S.metronomePrefs.enabled));
+    metroBtn.title = S.metronomePrefs.enabled
       ? 'Metronome click on — click to mute'
       : 'Metronome muted — click to unmute';
   }
-  metroGroupEl?.classList.toggle('is-muted', !metronomePrefs.enabled);
+  metroGroupEl?.classList.toggle('is-muted', !S.metronomePrefs.enabled);
 }
 
 function paintMetronomeBeat(beatIndex) {
@@ -523,7 +523,7 @@ function paintMetronomeBeat(beatIndex) {
 function scheduleMetronomeBeat(when, beatIndex) {
   const delay = Math.max(0, (when - getAudioContext().currentTime) * 1000 - 8);
   window.setTimeout(() => {
-    if (!playbackUiActive) return;
+    if (!S.playbackUiActive) return;
     paintMetronomeBeat(beatIndex);
   }, delay);
 }
@@ -536,17 +536,17 @@ function clearMetronomeLights() {
 function fireMetronomeClick(when, accent) {
   try {
     const ctx = getAudioContext();
-    liveClicks = liveClicks.filter((c) => c.until > ctx.currentTime);
+    S.liveClicks = S.liveClicks.filter((c) => c.until > ctx.currentTime);
     const handle = playMetronomeClick(when, { accent });
-    if (handle) liveClicks.push(handle);
+    if (handle) S.liveClicks.push(handle);
   } catch { /* offline or no gesture yet */ }
 }
 
 /** Muting kills clicks already handed to the audio clock (lookahead window). */
 function silencePendingClicks() {
-  if (!liveClicks.length) return;
+  if (!S.liveClicks.length) return;
   const now = getAudioContext().currentTime;
-  for (const { gain } of liveClicks) {
+  for (const { gain } of S.liveClicks) {
     try {
       const g = gain.gain;
       g.cancelScheduledValues(now);
@@ -554,7 +554,7 @@ function silencePendingClicks() {
       g.linearRampToValueAtTime(0, now + 0.005);
     } catch { /* ignore */ }
   }
-  liveClicks = [];
+  S.liveClicks = [];
 }
 
 /**
@@ -572,23 +572,23 @@ function startCountIn() {
   metroGroupEl?.classList.add('is-count-in');
   clearMetronomeLights();
   for (const click of plan) {
-    if (metronomePrefs.enabled) fireMetronomeClick(click.when, click.accent);
+    if (S.metronomePrefs.enabled) fireMetronomeClick(click.when, click.accent);
     scheduleMetronomeBeat(click.when, click.beatIndex);
   }
 
   const timerId = window.setTimeout(() => {
     metroGroupEl?.classList.remove('is-count-in');
-    countInState = null;
+    S.countInState = null;
   }, Math.max(0, (endsAt - ctx.currentTime) * 1000));
 
-  countInState = { endsAt, beats, timerId };
+  S.countInState = { endsAt, beats, timerId };
   return endsAt;
 }
 
 function cancelCountIn() {
-  if (!countInState) return;
-  if (countInState.timerId != null) window.clearTimeout(countInState.timerId);
-  countInState = null;
+  if (!S.countInState) return;
+  if (S.countInState.timerId != null) window.clearTimeout(S.countInState.timerId);
+  S.countInState = null;
   metroGroupEl?.classList.remove('is-count-in');
   clearMetronomeLights();
 }
@@ -599,12 +599,12 @@ function cancelCountIn() {
  */
 function beginTake(origin) {
   S.capturing = true;
-  recordBuffer = [];
-  capturePass = 0;
-  captureNotes = 0;
-  lastTake = null;
-  captureOrigin = Number(origin) || 0;
-  takeSnapshot = snapshotTake(activePattern()) || null;
+  S.recordBuffer = [];
+  S.capturePass = 0;
+  S.captureNotes = 0;
+  S.lastTake = null;
+  S.captureOrigin = Number(origin) || 0;
+  S.takeSnapshot = snapshotTake(activePattern()) || null;
   captureBtn?.classList.add('is-on');
   updateUndoButton();
 }
@@ -614,10 +614,10 @@ function endTake() {
   if (!S.capturing) return;
   commitCapture();
   S.capturing = false;
-  recordBuffer = [];
+  S.recordBuffer = [];
   captureBtn?.classList.remove('is-on');
   // A take that wrote nothing has nothing to undo.
-  if (!capturePass) takeSnapshot = null;
+  if (!S.capturePass) S.takeSnapshot = null;
   updateUndoButton();
 }
 
@@ -626,12 +626,12 @@ function updateUndoButton() {
   const btn = document.querySelector('[data-grid-undo]');
   if (!btn) return;
   const pat = activePattern();
-  const usable = !!takeSnapshot && !!pat
-    && (!takeSnapshot.patternId || takeSnapshot.patternId === pat.id);
+  const usable = !!S.takeSnapshot && !!pat
+    && (!S.takeSnapshot.patternId || S.takeSnapshot.patternId === pat.id);
   btn.disabled = !usable;
-  const detail = lastTake?.written
-    ? ` — last take: ${lastTake.written} note${lastTake.written === 1 ? '' : 's'}`
-      + ` over ${lastTake.pass} pass${lastTake.pass === 1 ? '' : 'es'}`
+  const detail = S.lastTake?.written
+    ? ` — last take: ${S.lastTake.written} note${S.lastTake.written === 1 ? '' : 's'}`
+      + ` over ${S.lastTake.pass} pass${S.lastTake.pass === 1 ? '' : 'es'}`
     : '';
   btn.title = usable ? `Roll back the last take${detail}` : 'Roll back the last take';
 }
@@ -647,19 +647,19 @@ function startPlayback({ record = false } = {}) {
     beginTake(0); // real origin arrives with the count-in downbeat below
     captureBtn?.classList.add('is-on');
   }
-  playbackUiActive = true;
+  S.playbackUiActive = true;
   const downbeat = startCountIn();
   // Captured hits quantize from the count-in's downbeat, not from the press.
   if (record) {
-    loopOriginTime = downbeat;
-    captureOrigin = downbeat;
+    S.loopOriginTime = downbeat;
+    S.captureOrigin = downbeat;
   }
   if (!transport.start(downbeat)) {
     cancelCountIn();
-    playbackUiActive = false;
+    S.playbackUiActive = false;
     return false;
   }
-  songPlayingPatternIds = new Set();
+  S.songPlayingPatternIds = new Set();
   if (S.project.playMode === 'song') clearPlayheads();
   setPlaying(true);
   renderSession();
@@ -669,7 +669,7 @@ function startPlayback({ record = false } = {}) {
 /** Drum row for a captured pad hit: the row for this voice, or a fresh one. */
 function ensureDrumRow(pat, hit, len) {
   const voiceId = hit.entry?.voiceId || 'kick';
-  const kitId = padMap.kits?.[hit.bank] || defaultKitForBank(hit.bank) || DEFAULT_DRUM_KIT_ID;
+  const kitId = S.padMap.kits?.[hit.bank] || defaultKitForBank(hit.bank) || DEFAULT_DRUM_KIT_ID;
   const existing = pat.channels.find((c) => c.type === 'percussion' && c.voiceId === voiceId);
   if (existing) {
     existing.kitId = kitId;
@@ -712,36 +712,36 @@ function ensureKeyRow(pat, note, len) {
  * and keeps the ones the perform clock already scheduled for the next one.
  */
 function commitCapture({ until = Infinity, pass = false } = {}) {
-  const split = splitCaptureBuffer(recordBuffer, until);
-  recordBuffer = split.pending;
+  const split = splitCaptureBuffer(S.recordBuffer, until);
+  S.recordBuffer = split.pending;
   if (!split.ready.length) return;
   const ready = split.ready;
   const pat = activePattern();
   if (!pat) {
-    recordBuffer = [];
+    S.recordBuffer = [];
     return;
   }
   const len = Math.max(1, patternStepCount(pat));
   const res = applyCaptureHits(pat, ready, {
-    originTime: captureOrigin,
+    originTime: S.captureOrigin,
     stepSeconds: secondsPerStep(getBpm()),
     stepCount: len,
-    mode: recordMode,
+    mode: S.recordMode,
     ensureDrum: (hit, steps) => ensureDrumRow(pat, hit, steps),
     ensureKey: (note, steps) => ensureKeyRow(pat, note, steps),
     expandPad: (hit) => expandChordPadHit(hit, chordEntriesFor(hit.entry || {}, chordCtx())),
   });
-  capturePass += 1;
-  captureNotes += res.written;
-  lastTake = { patternId: pat.id, written: res.written, pass: capturePass };
+  S.capturePass += 1;
+  S.captureNotes += res.written;
+  S.lastTake = { patternId: pat.id, written: res.written, pass: S.capturePass };
   if (res.blocked) {
     setGridNotice(`capture: ${MAX_CAPTURE_TRACKS}-track cap · extra notes ignored`);
   } else if (pass) {
     // Mid-take progress: the grid fills in as the loop wraps.
-    setGridNotice(`capture: pass ${capturePass} · ${res.written} note${res.written === 1 ? '' : 's'}`, 2000);
-  } else if (capturePass > 1) {
-    setGridNotice(`capture: ${captureNotes} notes over ${capturePass} passes`);
-  } else if (recordMode === 'replace' && res.cleared) {
+    setGridNotice(`capture: pass ${S.capturePass} · ${res.written} note${res.written === 1 ? '' : 's'}`, 2000);
+  } else if (S.capturePass > 1) {
+    setGridNotice(`capture: ${S.captureNotes} notes over ${S.capturePass} passes`);
+  } else if (S.recordMode === 'replace' && res.cleared) {
     setGridNotice(`capture: ${res.written} note${res.written === 1 ? '' : 's'} · replaced ${res.cleared}`);
   } else if (res.created) {
     setGridNotice(`capture: +${res.created} row${res.created === 1 ? '' : 's'}`);
@@ -751,9 +751,9 @@ function commitCapture({ until = Infinity, pass = false } = {}) {
 
 /** Repaint the grid after a capture pass, at most once per frame. */
 function flushCaptureUi() {
-  if (captureUiTimer) return;
-  captureUiTimer = window.setTimeout(() => {
-    captureUiTimer = 0;
+  if (S.captureUiTimer) return;
+  S.captureUiTimer = window.setTimeout(() => {
+    S.captureUiTimer = 0;
     persist();
     renderGrid();
     updateVelocityUi();
@@ -772,7 +772,7 @@ function padLabel(entry) {
 function renderPadKits() {
   for (const [bankId, btn] of [['A', kitABtn], ['B', kitBBtn]]) {
     if (!btn) continue;
-    const kit = resolveKitOr(padMap.kits?.[bankId] || defaultKitForBank(bankId));
+    const kit = resolveKitOr(S.padMap.kits?.[bankId] || defaultKitForBank(bankId));
     const state = sampleStatus(drumSampleId(kit.id)).state;
     btn.innerHTML = `<span>${bankId} · ${esc(kit.label)}</span><i class="mbz-sound-dot" data-state="${esc(state)}"></i>`;
     btn.title = `Bank ${bankId} kit: ${kit.label} (${kit.machine}) — click to change`;
@@ -780,13 +780,13 @@ function renderPadKits() {
 }
 
 function applyBankKit(bankId, kitId) {
-  const previous = padMap.kits?.[bankId];
-  padMap.kits = { ...(padMap.kits || {}), [bankId]: kitId };
+  const previous = S.padMap.kits?.[bankId];
+  S.padMap.kits = { ...(S.padMap.kits || {}), [bankId]: kitId };
   // Move tracks that were using the S.bank's previous kit; custom track kits stay.
   for (const ch of activePattern()?.channels || []) {
     if (ch.type === 'percussion' && (!ch.kitId || ch.kitId === previous)) ch.kitId = kitId;
   }
-  savePadMap(padMap);
+  savePadMap(S.padMap);
   persist();
   renderPadKits();
   renderPads();
@@ -795,7 +795,7 @@ function applyBankKit(bankId, kitId) {
 }
 
 function chooseBankKit(bankId) {
-  const current = padMap.kits?.[bankId] || defaultKitForBank(bankId);
+  const current = S.padMap.kits?.[bankId] || defaultKitForBank(bankId);
   openKitBrowser({
     selectedId: current,
     title: `S.bank ${bankId} drum kit`,
@@ -813,7 +813,7 @@ kitBBtn?.addEventListener('click', () => chooseBankKit('B'));
  * (Numpad 1–8). Launch mode queues clips; otherwise the active S.bank auditions.
  */
 function triggerPad(padNum) {
-  if (launchPads) {
+  if (S.launchPads) {
     const pat = S.project.patterns[padNum - 1];
     if (pat) queuePattern(pat.id);
     flashPad(padNum);
@@ -826,13 +826,13 @@ function renderPads() {
   bankLabel.textContent = S.bank;
   padsEl.innerHTML = '';
   for (const padNum of PAD_ORDER) {
-    const entry = padMap[S.bank]?.[padNum];
+    const entry = S.padMap[S.bank]?.[padNum];
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'mbz-pad';
     btn.dataset.pad = String(padNum);
     const ch = (entry?.midiChannel ?? DEFAULT_PAD_CHANNEL) + 1;
-    btn.innerHTML = `<b>P${padNum}</b><small>${esc(launchPads ? padLaunchLabel(padNum) : padLabel(entry))}</small><small>ch ${ch} · note ${entry?.midiNote ?? '—'} · ${esc(entry?.curve || 'linear')}</small>`;
+    btn.innerHTML = `<b>P${padNum}</b><small>${esc(S.launchPads ? padLaunchLabel(padNum) : padLabel(entry))}</small><small>ch ${ch} · note ${entry?.midiNote ?? '—'} · ${esc(entry?.curve || 'linear')}</small>`;
     // Pointer capture, same release path as keys (stuck-key fix covers pads too)
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -867,28 +867,28 @@ function flashPad(padNum) {
  * Returns true when the perform clock took the hit over.
  */
 function holdPadPerform(bankId, padNum, entry, velocity) {
-  if (!keysPerform.repeat.enabled && !keysPerform.arp.enabled) return false;
+  if (!S.keysPerform.repeat.enabled && !S.keysPerform.arp.enabled) return false;
   if (entry.target === 'drum') return false;
   const notes = padPerformNotes(entry, entry.target === 'chord' ? chordEntriesFor(entry, chordCtx()) : []);
   if (!notes.length) return false;
   const holdId = `pad:${bankId}:${padNum}`;
-  if (keysPerform.arp.enabled && keysPerform.arp.latch) {
-    if (performHolds.size === 0) latchedArpNotes = [];
+  if (S.keysPerform.arp.enabled && S.keysPerform.arp.latch) {
+    if (S.performHolds.size === 0) S.latchedArpNotes = [];
     for (const note of notes) {
-      if (latchedArpNotes.some((n) => n.pitch === note.pitch && n.octave === note.octave)) continue;
-      latchedArpNotes.push({ ...note, velocity });
+      if (S.latchedArpNotes.some((n) => n.pitch === note.pitch && n.octave === note.octave)) continue;
+      S.latchedArpNotes.push({ ...note, velocity });
     }
   }
   for (const note of notes) {
-    performHolds.set(`${holdId}:${note.pitch}${note.octave}`, {
+    S.performHolds.set(`${holdId}:${note.pitch}${note.octave}`, {
       pitch: note.pitch,
       octave: note.octave,
       velocity,
       instrumentId: note.instrumentId,
       source: 'pad',
-      order: performOrder,
+      order: S.performOrder,
     });
-    performOrder += 1;
+    S.performOrder += 1;
   }
   refreshPerformClock();
   return true;
@@ -900,7 +900,7 @@ function releasePadPerform(bankId, padNum) {
   let removed = 0;
   for (const holdId of [...performHolds.keys()]) {
     if (!holdId.startsWith(prefix)) continue;
-    performHolds.delete(holdId);
+    S.performHolds.delete(holdId);
     removed += 1;
   }
   if (removed) refreshPerformClock();
@@ -910,7 +910,7 @@ function auditionPad(bankId, padNum, velocity = 0.85) {
   if (!S.audition) return;
   ensureAudio();
   flushPendingLoads();
-  const entry = padMap[bankId]?.[padNum];
+  const entry = S.padMap[bankId]?.[padNum];
   if (!entry) return;
   const vel = applyCurve(velocity, entry.curve) * clamp01(entry.gain ?? 0.9);
   // Repeat/arp on: the perform clock owns the hit, so the pad is not recorded
@@ -919,9 +919,9 @@ function auditionPad(bankId, padNum, velocity = 0.85) {
     flashPad(padNum);
     return;
   }
-  if (S.capturing) recordBuffer.push({ kind: 'pad', bank: bankId, pad: padNum, entry: { ...entry }, t: getAudioContext().currentTime, velocity: vel });
+  if (S.capturing) S.recordBuffer.push({ kind: 'pad', bank: bankId, pad: padNum, entry: { ...entry }, t: getAudioContext().currentTime, velocity: vel });
   if (entry.target === 'drum') {
-    const kitId = padMap.kits?.[bankId] || defaultKitForBank(bankId);
+    const kitId = S.padMap.kits?.[bankId] || defaultKitForBank(bankId);
     playPercussionVoice(kitId, entry.voiceId || 'kick', undefined, vel);
   } else if (entry.target === 'chord') {
     const entries = chordEntriesFor(entry, chordCtx());
@@ -935,38 +935,38 @@ function auditionPad(bankId, padNum, velocity = 0.85) {
 
 function auditionKey(pitch, octave, holdId, velocity) {
   if (!S.audition) return;
-  if (heldKeys.has(holdId) || performHolds.has(holdId)) return;
+  if (S.heldKeys.has(holdId) || S.performHolds.has(holdId)) return;
   ensureAudio();
   flushPendingLoads();
-  const inst = keysInstrumentId;
-  const vel = applyCurve(velocity ?? 0.85, keysCurve);
+  const inst = S.keysInstrumentId;
+  const vel = applyCurve(velocity ?? 0.85, S.keysCurve);
   const btn = keyboardEl.querySelector(`.mbz-key[data-pitch="${pitch}"][data-octave="${octave}"]`);
   btn?.classList.add('is-down');
-  if (keysPerform.repeat.enabled || keysPerform.arp.enabled) {
+  if (S.keysPerform.repeat.enabled || S.keysPerform.arp.enabled) {
     // Latch accumulates the chord as it is pressed; the first press after all
     // keys were released starts a new chord.
-    if (keysPerform.arp.enabled && keysPerform.arp.latch) {
-      if (performHolds.size === 0) latchedArpNotes = [];
-      if (!latchedArpNotes.some((n) => n.pitch === pitch && n.octave === octave)) {
-        latchedArpNotes.push({ pitch, octave, velocity: vel });
+    if (S.keysPerform.arp.enabled && S.keysPerform.arp.latch) {
+      if (S.performHolds.size === 0) S.latchedArpNotes = [];
+      if (!S.latchedArpNotes.some((n) => n.pitch === pitch && n.octave === octave)) {
+        S.latchedArpNotes.push({ pitch, octave, velocity: vel });
       }
     }
-    performHolds.set(holdId, {
-      pitch, octave, velocity: vel, instrumentId: inst, source: 'key', order: performOrder,
+    S.performHolds.set(holdId, {
+      pitch, octave, velocity: vel, instrumentId: inst, source: 'key', order: S.performOrder,
     });
-    performOrder += 1;
+    S.performOrder += 1;
     refreshPerformClock();
     return;
   }
-  if (S.capturing) recordBuffer.push({ kind: 'key', pitch, octave, instrumentId: inst, t: getAudioContext().currentTime, velocity: vel });
+  if (S.capturing) S.recordBuffer.push({ kind: 'key', pitch, octave, instrumentId: inst, t: getAudioContext().currentTime, velocity: vel });
   const sustain = startPitchedSustain(inst, pitch, octave, vel);
-  heldKeys.set(holdId, sustain || null);
+  S.heldKeys.set(holdId, sustain || null);
   if (!sustain) {
     // Still loading (or a one-shot): track briefly so pointerup can clear the
     // highlight, then drop so rapid re-taps are never blocked.
     window.setTimeout(() => {
-      if (heldKeys.get(holdId) === null) {
-        heldKeys.delete(holdId);
+      if (S.heldKeys.get(holdId) === null) {
+        S.heldKeys.delete(holdId);
         btn?.classList.remove('is-down');
       }
     }, 160);
@@ -981,23 +981,23 @@ function performHeldNotes() {
 /** Arp chord: physically held keys win, latch keeps the last chord alive. */
 function activeArpNotes() {
   const held = performHeldNotes();
-  return held.length ? held : latchedArpNotes;
+  return held.length ? held : S.latchedArpNotes;
 }
 
 function arpSequence(notes) {
   const key = [
-    keysPerform.arp.mode,
-    keysPerform.arp.octaves,
+    S.keysPerform.arp.mode,
+    S.keysPerform.arp.octaves,
     notes.map((n) => `${n.pitch}${n.octave}`).join(','),
   ].join('|');
-  if (arpCache.key !== key) {
-    arpCache = {
+  if (S.arpCache.key !== key) {
+    S.arpCache = {
       key,
-      seq: buildArpSequence(notes, { mode: keysPerform.arp.mode, octaves: keysPerform.arp.octaves }),
+      seq: buildArpSequence(notes, { mode: S.keysPerform.arp.mode, octaves: S.keysPerform.arp.octaves }),
     };
-    performIndex = 0;
+    S.performIndex = 0;
   }
-  return arpCache.seq;
+  return S.arpCache.seq;
 }
 
 function flashPerformKey(note, gateSec) {
@@ -1011,9 +1011,9 @@ function firePerformNote(note, when, gateSec) {
   const velocity = note.velocity ?? 0.85;
   // Each perform note carries its own instrument, so a chord pad seeded into
   // the arp records to (and sounds with) that pad's sound, not the keys sound.
-  const instrumentId = note.instrumentId || keysInstrumentId;
+  const instrumentId = note.instrumentId || S.keysInstrumentId;
   if (S.capturing) {
-    recordBuffer.push({
+    S.recordBuffer.push({
       kind: 'key', pitch: note.pitch, octave: note.octave,
       instrumentId, t: when, velocity,
     });
@@ -1024,8 +1024,8 @@ function firePerformNote(note, when, gateSec) {
 
 function performStep(when) {
   if (!S.audition) return;
-  const arpOn = keysPerform.arp.enabled;
-  if (!arpOn && !keysPerform.repeat.enabled) {
+  const arpOn = S.keysPerform.arp.enabled;
+  if (!arpOn && !S.keysPerform.repeat.enabled) {
     stopPerform({ clearLatch: false });
     return;
   }
@@ -1034,12 +1034,12 @@ function performStep(when) {
     stopPerform({ clearLatch: false });
     return;
   }
-  const stepSec = rateSeconds(arpOn ? keysPerform.arp.rate : keysPerform.repeat.rate, getBpm());
+  const stepSec = rateSeconds(arpOn ? S.keysPerform.arp.rate : S.keysPerform.repeat.rate, getBpm());
   if (arpOn) {
     const seq = arpSequence(notes);
     if (!seq.length) return;
-    const note = seq[performIndex % seq.length];
-    performIndex = (performIndex + 1) % seq.length;
+    const note = seq[S.performIndex % seq.length];
+    S.performIndex = (S.performIndex + 1) % seq.length;
     firePerformNote(note, when, stepSec * ARP_GATE);
     return;
   }
@@ -1048,17 +1048,17 @@ function performStep(when) {
 }
 function stopPerform({ clearLatch = true } = {}) {
   performClock.stop();
-  performIndex = 0;
-  arpCache = { key: '', seq: [] };
-  if (clearLatch) latchedArpNotes = [];
+  S.performIndex = 0;
+  S.arpCache = { key: '', seq: [] };
+  if (clearLatch) S.latchedArpNotes = [];
 }
 
 function refreshPerformClock() {
-  if (!S.audition || (!keysPerform.repeat.enabled && !keysPerform.arp.enabled)) {
+  if (!S.audition || (!S.keysPerform.repeat.enabled && !S.keysPerform.arp.enabled)) {
     stopPerform({ clearLatch: false });
     return;
   }
-  const notes = keysPerform.arp.enabled ? activeArpNotes() : performHeldNotes();
+  const notes = S.keysPerform.arp.enabled ? activeArpNotes() : performHeldNotes();
   if (!notes.length) {
     stopPerform({ clearLatch: false });
     return;
@@ -1068,11 +1068,11 @@ function refreshPerformClock() {
 
 /** Turning both toggles off keeps held keys sounding as normal sustains. */
 function flushPerformHoldsToSustain() {
-  if (!performHolds.size) return;
+  if (!S.performHolds.size) return;
   // Pads are momentary triggers, not sustains: converting a pad hold into a
   // sustain would leave a note stuck with nothing to release it.
   const holds = [...performHolds].filter(([, note]) => note.source !== 'pad');
-  performHolds.clear();
+  S.performHolds.clear();
   if (!holds.length) return;
   // A pending step gate must not release the held note we are about to start.
   releaseStepGates();
@@ -1080,9 +1080,9 @@ function flushPerformHoldsToSustain() {
   ensureAudio();
   for (const [holdId, note] of holds) {
     const sustain = startPitchedSustain(
-      note.instrumentId || keysInstrumentId, note.pitch, note.octave, note.velocity,
+      note.instrumentId || S.keysInstrumentId, note.pitch, note.octave, note.velocity,
     );
-    heldKeys.set(holdId, sustain || null);
+    S.heldKeys.set(holdId, sustain || null);
   }
 }
 
@@ -1091,21 +1091,21 @@ function flushPerformHoldsToSustain() {
  * restored repeat/arp setting is visible instead of hidden behind a summary.
  */
 function syncPerformControls({ revealActive = false } = {}) {
-  const active = keysPerform.repeat.enabled || keysPerform.arp.enabled;
+  const active = S.keysPerform.repeat.enabled || S.keysPerform.arp.enabled;
   if (keysRepeatBtn) {
-    keysRepeatBtn.classList.toggle('is-on', keysPerform.repeat.enabled);
-    keysRepeatBtn.setAttribute('aria-pressed', String(keysPerform.repeat.enabled));
+    keysRepeatBtn.classList.toggle('is-on', S.keysPerform.repeat.enabled);
+    keysRepeatBtn.setAttribute('aria-pressed', String(S.keysPerform.repeat.enabled));
   }
   if (keysArpBtn) {
-    keysArpBtn.classList.toggle('is-on', keysPerform.arp.enabled);
-    keysArpBtn.setAttribute('aria-pressed', String(keysPerform.arp.enabled));
+    keysArpBtn.classList.toggle('is-on', S.keysPerform.arp.enabled);
+    keysArpBtn.setAttribute('aria-pressed', String(S.keysPerform.arp.enabled));
   }
-  if (repeatRateSel) repeatRateSel.value = keysPerform.repeat.rate;
-  if (arpModeSel) arpModeSel.value = keysPerform.arp.mode;
-  if (arpRateSel) arpRateSel.value = keysPerform.arp.rate;
-  if (arpOctavesSel) arpOctavesSel.value = String(keysPerform.arp.octaves);
-  if (arpLatchInput) arpLatchInput.checked = keysPerform.arp.latch;
-  if (perfStateEl) perfStateEl.textContent = performStatusLabel(keysPerform);
+  if (repeatRateSel) repeatRateSel.value = S.keysPerform.repeat.rate;
+  if (arpModeSel) arpModeSel.value = S.keysPerform.arp.mode;
+  if (arpRateSel) arpRateSel.value = S.keysPerform.arp.rate;
+  if (arpOctavesSel) arpOctavesSel.value = String(S.keysPerform.arp.octaves);
+  if (arpLatchInput) arpLatchInput.checked = S.keysPerform.arp.latch;
+  if (perfStateEl) perfStateEl.textContent = performStatusLabel(S.keysPerform);
   if (perfDrawerEl) {
     perfDrawerEl.classList.toggle('is-active', active);
     if (revealActive && active) perfDrawerEl.open = true;
@@ -1115,19 +1115,19 @@ function syncPerformControls({ revealActive = false } = {}) {
 /** Repeat and arp are mutually exclusive: enabling one disables the other. */
 function setPerformMode({ repeat, arp }) {
   if (repeat != null) {
-    keysPerform.repeat.enabled = !!repeat;
-    if (repeat) keysPerform.arp.enabled = false;
+    S.keysPerform.repeat.enabled = !!repeat;
+    if (repeat) S.keysPerform.arp.enabled = false;
   }
   if (arp != null) {
-    keysPerform.arp.enabled = !!arp;
-    if (arp) keysPerform.repeat.enabled = false;
+    S.keysPerform.arp.enabled = !!arp;
+    if (arp) S.keysPerform.repeat.enabled = false;
   }
-  saveKeysPerformPref(keysPerform);
+  saveKeysPerformPref(S.keysPerform);
   syncPerformControls();
-  if (!keysPerform.arp.enabled) latchedArpNotes = [];
-  performIndex = 0;
-  arpCache = { key: '', seq: [] };
-  if (!keysPerform.repeat.enabled && !keysPerform.arp.enabled) {
+  if (!S.keysPerform.arp.enabled) S.latchedArpNotes = [];
+  S.performIndex = 0;
+  S.arpCache = { key: '', seq: [] };
+  if (!S.keysPerform.repeat.enabled && !S.keysPerform.arp.enabled) {
     flushPerformHoldsToSustain();
     stopPerform({ clearLatch: false });
     return;
@@ -1158,18 +1158,18 @@ function clearKeyHighlight(holdId) {
 }
 
 function releaseKey(holdId) {
-  if (performHolds.has(holdId)) {
+  if (S.performHolds.has(holdId)) {
     // Latch already holds the full chord, so the run keeps going on its own.
-    performHolds.delete(holdId);
+    S.performHolds.delete(holdId);
     clearKeyHighlight(holdId);
     refreshPerformClock();
     return;
   }
-  const sk = heldKeys.get(holdId);
+  const sk = S.heldKeys.get(holdId);
   if (sk) {
     try { stopPitchedSustain(sk); } catch { /* ignore */ }
   }
-  heldKeys.delete(holdId);
+  S.heldKeys.delete(holdId);
   clearKeyHighlight(holdId);
 }
 
@@ -1192,8 +1192,8 @@ function wirePressRelease(btn, holdId, onPress) {
 
 function renderKeyboard() {
   keyboardEl.innerHTML = '';
-  const { start, end } = midiRangeForKeys(baseOct);
-  octLabel.textContent = `C${baseOct}–C${baseOct + 2}`;
+  const { start, end } = midiRangeForKeys(S.baseOct);
+  octLabel.textContent = `C${S.baseOct}–C${S.baseOct + 2}`;
   for (let midi = start; midi <= end; midi += 1) {
     const { pitch, octave } = pitchOct(midi);
     const isBlack = pitch.includes('#');
@@ -1209,7 +1209,7 @@ function renderKeyboard() {
     keyboardEl.appendChild(btn);
   }
   // Re-apply held performance keys after a re-render (octave shift while holding).
-  for (const note of performHolds.values()) {
+  for (const note of S.performHolds.values()) {
     keyboardEl
       .querySelector(`.mbz-key[data-pitch="${note.pitch}"][data-octave="${note.octave}"]`)
       ?.classList.add('is-down');
@@ -1227,19 +1227,19 @@ function trackName(ch) {
 /** Transient line appended to the grid header (capture notices, tidy counts). */
 function gridTitleText(pat) {
   const tracks = `${pat.channels.length} track${pat.channels.length === 1 ? '' : 's'}`;
-  const view = gridView === 'staff' ? ' · staff view' : '';
+  const view = S.gridView === 'staff' ? ' · staff view' : '';
   const base = `${pat.name} · ${pat.bars}b · ${tracks}${view}`;
-  return gridNotice ? `${base} · ${gridNotice}` : base;
+  return S.gridNotice ? `${base} · ${S.gridNotice}` : base;
 }
 function setGridNotice(text = '', ms = 4000) {
-  gridNotice = text;
-  if (gridNoticeTimer) {
-    window.clearTimeout(gridNoticeTimer);
-    gridNoticeTimer = 0;
+  S.gridNotice = text;
+  if (S.gridNoticeTimer) {
+    window.clearTimeout(S.gridNoticeTimer);
+    S.gridNoticeTimer = 0;
   }
   const pat = activePattern();
   if (gridTitleEl && pat) gridTitleEl.textContent = gridTitleText(pat);
-  if (text) gridNoticeTimer = window.setTimeout(() => setGridNotice(''), ms);
+  if (text) S.gridNoticeTimer = window.setTimeout(() => setGridNotice(''), ms);
 }
 
 /** Keep a row's name / mute / solo controls in sync without rerendering. */
@@ -1250,8 +1250,8 @@ function syncTrackRow(ch) {
   const name = row.querySelector('.mbz-ch-name');
   if (name) {
     paintTrackName(name, ch);
-    name.classList.toggle('is-open', trackPopoverId === ch.id);
-    name.setAttribute('aria-expanded', String(trackPopoverId === ch.id));
+    name.classList.toggle('is-open', S.trackPopoverId === ch.id);
+    name.setAttribute('aria-expanded', String(S.trackPopoverId === ch.id));
   }
   const mute = row.querySelector('[data-flag="mute"]');
   if (mute) {
@@ -1279,7 +1279,7 @@ function renderGrid() {
     gridTitleEl.textContent = gridTitleText(pat);
   }
   gridEl.appendChild(renderRulerRow(pat, n));
-  if (gridView === 'staff') {
+  if (S.gridView === 'staff') {
     renderStaffGrid(pat, n);
     return;
   }
@@ -1307,12 +1307,12 @@ function renderStepGrid(pat, n) {
     name.type = 'button';
     name.className = 'mbz-ch-name';
     paintTrackName(name, ch);
-    name.classList.toggle('is-open', trackPopoverId === ch.id);
+    name.classList.toggle('is-open', S.trackPopoverId === ch.id);
     name.setAttribute('aria-haspopup', 'dialog');
     name.setAttribute('aria-controls', `mbz-track-pop-${ch.id}`);
-    name.setAttribute('aria-expanded', String(trackPopoverId === ch.id));
+    name.setAttribute('aria-expanded', String(S.trackPopoverId === ch.id));
     name.addEventListener('click', () => {
-      trackPopoverId = trackPopoverId === ch.id ? null : ch.id;
+      S.trackPopoverId = S.trackPopoverId === ch.id ? null : ch.id;
       renderGrid();
     });
     head.appendChild(name);
@@ -1331,7 +1331,7 @@ function renderStepGrid(pat, n) {
       mute.setAttribute('aria-pressed', String(!!ch.mute));
       mute.title = ch.mute ? 'muted — click to unmute' : 'mute this track';
       persist();
-      if (trackPopoverId === ch.id) refreshTrackPopover();
+      if (S.trackPopoverId === ch.id) refreshTrackPopover();
     });
     head.appendChild(mute);
 
@@ -1349,11 +1349,11 @@ function renderStepGrid(pat, n) {
       solo.setAttribute('aria-pressed', String(!!ch.solo));
       solo.title = ch.solo ? 'soloed — click to unsolo' : 'solo this track';
       persist();
-      if (trackPopoverId === ch.id) refreshTrackPopover();
+      if (S.trackPopoverId === ch.id) refreshTrackPopover();
     });
     head.appendChild(solo);
 
-    if (trackPopoverId === ch.id) {
+    if (S.trackPopoverId === ch.id) {
       popoverAnchor = name;
       popoverIndex = chIndex;
     }
@@ -1363,7 +1363,7 @@ function renderStepGrid(pat, n) {
       const step = ch.steps[i];
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = `mbz-cell${step ? ' is-on' : ''}${selectedCell?.channelId === ch.id && selectedCell?.stepIndex === i ? ' is-playhead' : ''}`;
+      cell.className = `mbz-cell${step ? ' is-on' : ''}${S.selectedCell?.channelId === ch.id && S.selectedCell?.stepIndex === i ? ' is-playhead' : ''}`;
       cell.dataset.step = String(i);
       const stepName = ch.type === 'note'
         ? `${trackName(ch)} (${pitchLabel(ch.pitch, ch.octave ?? 4)}) step ${i + 1}`
@@ -1371,18 +1371,18 @@ function renderStepGrid(pat, n) {
       cell.title = step ? `${stepName} · click to select · drag to move` : `${stepName} · click to add`;
       if (step) cell.addEventListener('pointerdown', (e) => startDrag(e, 'cell', i, cell, ch.id));
       cell.addEventListener('click', () => {
-        if (suppressCellClick) return;
+        if (S.suppressCellClick) return;
         const idx = i;
         if (ch.steps[idx]) {
-          if (selectedCell?.channelId === ch.id && selectedCell?.stepIndex === idx) {
+          if (S.selectedCell?.channelId === ch.id && S.selectedCell?.stepIndex === idx) {
             ch.steps[idx] = null;
-            selectedCell = null;
+            S.selectedCell = null;
           } else {
-            selectedCell = { channelId: ch.id, stepIndex: idx };
+            S.selectedCell = { channelId: ch.id, stepIndex: idx };
           }
         } else {
           ch.steps[idx] = { velocity: DEFAULT_VELOCITY };
-          selectedCell = { channelId: ch.id, stepIndex: idx };
+          S.selectedCell = { channelId: ch.id, stepIndex: idx };
         }
         persist();
         renderGrid();
@@ -1394,8 +1394,8 @@ function renderStepGrid(pat, n) {
   });
   if (popoverAnchor && popoverIndex >= 0) {
     openTrackEditor(pat.channels[popoverIndex], popoverIndex, popoverAnchor, pat.channels.length);
-  } else if (trackPopoverId) {
-    trackPopoverId = null;
+  } else if (S.trackPopoverId) {
+    S.trackPopoverId = null;
   }
   renderStepEditor();
 }
@@ -1588,8 +1588,8 @@ const DRAG_THRESHOLD = 4;
 
 /** The click that follows a drop must not also toggle the cell. */
 function suppressNextClick() {
-  suppressCellClick = true;
-  window.setTimeout(() => { suppressCellClick = false; }, 0);
+  S.suppressCellClick = true;
+  window.setTimeout(() => { S.suppressCellClick = false; }, 0);
 }
 
 function clearDragMarks() {
@@ -1602,7 +1602,7 @@ function clearDragMarks() {
 function startDrag(e, kind, from, element, channelId) {
   if (e.button !== 0) return;
   clearDragMarks();
-  dragState = {
+  S.dragState = {
     kind, from, element, channelId,
     x: e.clientX, y: e.clientY,
     moved: false, stepIndex: from, hover: null,
@@ -1636,7 +1636,7 @@ function dropTargetEl(state, stepIndex) {
 }
 
 function onDragMove(e) {
-  const state = dragState;
+  const state = S.dragState;
   if (!state) return;
   if (!state.moved) {
     const far = Math.abs(e.clientX - state.x) >= DRAG_THRESHOLD
@@ -1658,8 +1658,8 @@ function onDragMove(e) {
 }
 
 function endDrag(commit) {
-  const state = dragState;
-  dragState = null;
+  const state = S.dragState;
+  S.dragState = null;
   document.removeEventListener('pointermove', onDragMove);
   document.removeEventListener('pointerup', onDragUp);
   document.removeEventListener('pointercancel', onDragCancel);
@@ -1677,7 +1677,7 @@ function endDrag(commit) {
       { channelId: state.channelId, stepIndex: state.stepIndex },
     );
   if (changed) {
-    selectedCell = state.kind === 'column'
+    S.selectedCell = state.kind === 'column'
       ? null
       : { channelId: state.channelId, stepIndex: state.stepIndex };
     persist();
@@ -1715,11 +1715,11 @@ function stepToolButton(label, title, onClick) {
 function renderStepEditor() {
   if (!stepEditorEl) return;
   const pat = activePattern();
-  const stepIndex = selectedCell ? selectedCell.stepIndex : null;
+  const stepIndex = S.selectedCell ? S.selectedCell.stepIndex : null;
   if (!pat || stepIndex == null) {
     stepEditorEl.hidden = true;
     stepEditorEl.textContent = '';
-    editorColumnKey = '';
+    S.editorColumnKey = '';
     return;
   }
   stepEditorEl.hidden = false;
@@ -1727,14 +1727,14 @@ function renderStepEditor() {
   const len = Math.max(1, patternStepCount(pat));
   const notes = columnNotes(pat, stepIndex, chordCtx());
   const label = notes.length > 1 ? chordLabel(notes, theory.chordsTheory) : '';
-  const row = findChannel(selectedCell.channelId);
+  const row = findChannel(S.selectedCell.channelId);
   const pitched = row && (row.type === 'note' || row.type === 'chord') ? row.instrumentId : '';
-  const instrumentId = pitched || notes[0]?.instrumentId || keysInstrumentId;
+  const instrumentId = pitched || notes[0]?.instrumentId || S.keysInstrumentId;
   const columnKey = `${pat.id}:${stepIndex}`;
-  if (columnKey !== editorColumnKey) {
-    editorColumnKey = columnKey;
+  if (columnKey !== S.editorColumnKey) {
+    S.editorColumnKey = columnKey;
     const low = notes.length ? Math.min(...notes.map((n) => n.octave ?? 4)) : 3;
-    editorBaseOct = Math.max(0, Math.min(6, low));
+    S.editorBaseOct = Math.max(0, Math.min(6, low));
   }
 
   const head = document.createElement('div');
@@ -1770,10 +1770,10 @@ function renderStepTools(stepIndex, notes) {
   tools.appendChild(stepToolButton('copy', 'copy this column', () => copyColumn(stepIndex)));
   const pasteBtn = stepToolButton(
     'paste',
-    stepClipboard.length ? `paste ${stepClipboard.length} note(s) here` : 'copy a column first',
+    S.stepClipboard.length ? `paste ${S.stepClipboard.length} note(s) here` : 'copy a column first',
     () => pasteColumn(stepIndex),
   );
-  pasteBtn.disabled = !stepClipboard.length;
+  pasteBtn.disabled = !S.stepClipboard.length;
   tools.appendChild(pasteBtn);
   tools.appendChild(stepToolButton('clear', 'clear this column', () => clearColumn(stepIndex)));
   if (!notes.length) {
@@ -1791,7 +1791,7 @@ function renderStepKeyboard(stepIndex, instrumentId, notes) {
   kb.className = 'mbz-keyboard mbz-kb-mini';
   const lit = new Set(notes.map((n) => pitchLabel(n.pitch, n.octave)));
   for (let i = 0; i <= 24; i += 1) {
-    const { pitch, octave } = midiNote((editorBaseOct + 1) * 12 + i);
+    const { pitch, octave } = midiNote((S.editorBaseOct + 1) * 12 + i);
     const black = pitch.includes('#');
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -1808,17 +1808,17 @@ function renderStepKeyboard(stepIndex, instrumentId, notes) {
 
 /** Park the selection on another step of the same row. */
 function walkStep(delta) {
-  if (!selectedCell) return;
+  if (!S.selectedCell) return;
   const pat = activePattern();
   const n = Math.max(1, patternStepCount(pat));
-  const next = (((selectedCell.stepIndex + delta) % n) + n) % n;
-  selectedCell = { ...selectedCell, stepIndex: next };
+  const next = (((S.selectedCell.stepIndex + delta) % n) + n) % n;
+  S.selectedCell = { ...selectedCell, stepIndex: next };
   renderGrid();
   updateVelocityUi();
 }
 
 function columnVelocity(stepIndex) {
-  const ch = selectedCell ? findChannel(selectedCell.channelId) : null;
+  const ch = S.selectedCell ? findChannel(S.selectedCell.channelId) : null;
   return clamp01(ch?.steps?.[stepIndex]?.velocity ?? DEFAULT_VELOCITY);
 }
 
@@ -1872,18 +1872,18 @@ function toggleColumnNote(stepIndex, instrumentId, pitch, octave) {
 function copyColumn(stepIndex) {
   const pat = activePattern();
   if (!pat) return;
-  stepClipboard = captureColumnSnapshot(pat, stepIndex);
-  setGridNotice(stepClipboard.length
-    ? `copied ${stepClipboard.length} note${stepClipboard.length === 1 ? '' : 's'} from step ${stepIndex + 1}`
+  S.stepClipboard = captureColumnSnapshot(pat, stepIndex);
+  setGridNotice(S.stepClipboard.length
+    ? `copied ${S.stepClipboard.length} note${S.stepClipboard.length === 1 ? '' : 's'} from step ${stepIndex + 1}`
     : 'nothing to copy in that step');
   renderStepEditor();
 }
 
 function pasteColumn(stepIndex) {
   const pat = activePattern();
-  if (!pat || !stepClipboard.length) return;
+  if (!pat || !S.stepClipboard.length) return;
   const len = Math.max(1, patternStepCount(pat));
-  const written = pasteColumnSnapshot(pat, stepIndex, stepClipboard, { len });
+  const written = pasteColumnSnapshot(pat, stepIndex, S.stepClipboard, { len });
   refreshPatternViews();
   setGridNotice(`pasted ${written} note${written === 1 ? '' : 's'} into step ${stepIndex + 1}`);
 }
@@ -1898,7 +1898,7 @@ function clearColumn(stepIndex) {
     cleared += 1;
   }
   if (!cleared) return;
-  selectedCell = null;
+  S.selectedCell = null;
   persist();
   renderGrid();
   updateVelocityUi();
@@ -1935,8 +1935,8 @@ function transposeColumn(stepIndex, semis) {
     pat.channels.splice(index, 1);
     emptied.add(move.ch.id);
   }
-  if (selectedCell && emptied.has(selectedCell.channelId)) selectedCell = null;
-  editorColumnKey = ''; // re-frame the mini keyboard on the new register
+  if (S.selectedCell && emptied.has(S.selectedCell.channelId)) S.selectedCell = null;
+  S.editorColumnKey = ''; // re-frame the mini keyboard on the new register
   refreshPatternViews();
   setGridNotice(`column ${semis > 0 ? '+' : ''}${semis} st${created ? ` · +${created} row${created === 1 ? '' : 's'}` : ''}`);
 }
@@ -1963,8 +1963,8 @@ function openTrackEditor(ch, index, anchor, total) {
     onClearSteps: () => clearTrackSteps(ch.id),
     onDelete: () => deleteTrack(ch.id),
     onClose: () => {
-      if (trackPopoverId !== ch.id) return;
-      trackPopoverId = null;
+      if (S.trackPopoverId !== ch.id) return;
+      S.trackPopoverId = null;
       syncTrackRow(ch);
     },
   });
@@ -1974,7 +1974,7 @@ function openTrackEditor(ch, index, anchor, total) {
 function handleTrackChange(ch, opts = {}) {
   persist();
   syncTrackRow(ch);
-  if (opts.gain) refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
+  if (opts.gain) refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
   if (opts.name || opts.type) {
     syncParamRegistry();
     renderKnobs();
@@ -2081,7 +2081,7 @@ function clearTrackSteps(channelId) {
   const ch = findChannel(channelId);
   if (!ch) return;
   ch.steps = ch.steps.map(() => null);
-  if (selectedCell?.channelId === channelId) selectedCell = null;
+  if (S.selectedCell?.channelId === channelId) S.selectedCell = null;
   persist();
   renderGrid();
   updateVelocityUi();
@@ -2097,13 +2097,13 @@ function addTrack(kind = 'note') {
     name: uniqueTrackName(pat, type),
     instrumentId: type === 'percussion' ? '' : defaultInstrumentForType(type),
     voiceId: type === 'percussion' ? PERCUSSION_BANK?.voices?.[0]?.id || 'kick' : '',
-    kitId: type === 'percussion' ? (padMap.kits?.[S.bank] || defaultKitForBank(S.bank)) : '',
+    kitId: type === 'percussion' ? (S.padMap.kits?.[S.bank] || defaultKitForBank(S.bank)) : '',
     chordName: type === 'chord' ? 'C' : '',
     steps: Array.from({ length: patternStepCount(pat) }, () => null),
   });
   pat.channels.push(ch);
-  selectedCell = null;
-  trackPopoverId = ch.id;
+  S.selectedCell = null;
+  S.trackPopoverId = ch.id;
   refreshPatternViews();
 }
 
@@ -2143,7 +2143,7 @@ function duplicateTrack(channelId) {
     name: `${trackName(src)} copy`.slice(0, 24),
   });
   pat.channels.splice(idx + 1, 0, copy);
-  trackPopoverId = copy.id;
+  S.trackPopoverId = copy.id;
   refreshPatternViews();
 }
 
@@ -2153,19 +2153,19 @@ function deleteTrack(channelId) {
   const idx = pat.channels.findIndex((c) => c.id === channelId);
   if (idx < 0) return;
   pat.channels.splice(idx, 1);
-  if (selectedCell?.channelId === channelId) selectedCell = null;
-  trackPopoverId = null;
+  if (S.selectedCell?.channelId === channelId) S.selectedCell = null;
+  S.trackPopoverId = null;
   refreshPatternViews();
 }
 
 function updateVelocityUi() {
-  if (!selectedCell) {
+  if (!S.selectedCell) {
     velInput.disabled = true;
     velVal.textContent = '—';
     return;
   }
-  const ch = findChannel(selectedCell.channelId);
-  const step = ch?.steps[selectedCell.stepIndex];
+  const ch = findChannel(S.selectedCell.channelId);
+  const step = ch?.steps[S.selectedCell.stepIndex];
   if (!step) {
     velInput.disabled = true;
     velVal.textContent = '—';
@@ -2180,8 +2180,8 @@ function updateVelocityUi() {
 
 /** Whether a clip is sounding in the current transport context. */
 function patternIsSounding(patternId) {
-  if (S.project.playMode === 'song' && playbackUiActive) {
-    return songPlayingPatternIds.has(patternId);
+  if (S.project.playMode === 'song' && S.playbackUiActive) {
+    return S.songPlayingPatternIds.has(patternId);
   }
   return S.project.activePatternId === patternId;
 }
@@ -2195,24 +2195,24 @@ function syncSessionButtons() {
     modeSongBtn.setAttribute('aria-pressed', String(!live));
   }
   if (launchBtn) {
-    launchBtn.classList.toggle('is-active', launchPads);
-    launchBtn.setAttribute('aria-pressed', String(launchPads));
-    launchBtn.title = launchPads
+    launchBtn.classList.toggle('is-active', S.launchPads);
+    launchBtn.setAttribute('aria-pressed', String(S.launchPads));
+    launchBtn.title = S.launchPads
       ? 'Launch mode ON — pads P1–P8 queue clips (click to restore S.audition)'
       : 'Launch mode — pads P1–P8 queue clips instead of auditioning';
   }
-  if (launchHintEl) launchHintEl.textContent = launchPads ? ' · clips ▶' : '';
+  if (launchHintEl) launchHintEl.textContent = S.launchPads ? ' · clips ▶' : '';
   if (arrangeLoopEl) arrangeLoopEl.checked = S.project.arrangeLoop !== false;
 }
 
 /** Unified pattern switch (dropdown, clips, keys, pads). */
 function setActivePattern(patternId, opts = {}) {
   if (!S.project.patterns.some((p) => p.id === patternId)) return;
-  if (!opts.keepQueue) queuedPatternId = null;
+  if (!opts.keepQueue) S.queuedPatternId = null;
   if (S.project.activePatternId !== patternId) {
     S.project.activePatternId = patternId;
-    selectedCell = null;
-    trackPopoverId = null;
+    S.selectedCell = null;
+    S.trackPopoverId = null;
   }
   persist();
   syncControlsFromProject();
@@ -2237,25 +2237,25 @@ function queuePattern(patternId) {
     return;
   }
   if (patternId === S.project.activePatternId) {
-    if (queuedPatternId && queuedPatternId !== patternId) {
-      queuedPatternId = null;
+    if (S.queuedPatternId && S.queuedPatternId !== patternId) {
+      S.queuedPatternId = null;
       renderSession();
     }
     return;
   }
-  queuedPatternId = queuedPatternId === patternId ? null : patternId; // toggle
+  S.queuedPatternId = S.queuedPatternId === patternId ? null : patternId; // toggle
   renderSession();
 }
 
 function startRename(patternId) {
   if (!S.project.patterns.some((p) => p.id === patternId)) return;
-  renamePatternId = patternId;
+  S.renamePatternId = patternId;
   renderClips();
 }
 
 function commitRename(patternId, value) {
-  const wasOpen = renamePatternId !== null;
-  renamePatternId = null;
+  const wasOpen = S.renamePatternId !== null;
+  S.renamePatternId = null;
   const p = S.project.patterns.find((pp) => pp.id === patternId);
   const name = String(value ?? '').trim().slice(0, 24);
   if (wasOpen && p && name) {
@@ -2270,7 +2270,7 @@ function renderClips() {
   clipsEl.innerHTML = '';
   S.project.patterns.forEach((p, i) => {
     const live = S.project.playMode !== 'song';
-    if (p.id === renamePatternId) {
+    if (p.id === S.renamePatternId) {
       const wrap = document.createElement('span');
       wrap.className = 'mbz-clip is-editing';
       wrap.style.setProperty('--clip', clipColor(i));
@@ -2283,7 +2283,7 @@ function renderClips() {
         if (committed) return;
         committed = true;
         if (save) commitRename(p.id, input.value);
-        else { renamePatternId = null; renderClips(); }
+        else { S.renamePatternId = null; renderClips(); }
       };
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -2304,10 +2304,10 @@ function renderClips() {
     btn.dataset.patternId = p.id;
     btn.style.setProperty('--clip', clipColor(i));
     if (patternIsSounding(p.id)) btn.classList.add('is-playing');
-    if (p.id === queuedPatternId) btn.classList.add('is-queued');
+    if (p.id === S.queuedPatternId) btn.classList.add('is-queued');
     if (p.id === S.project.activePatternId) btn.classList.add('is-edit');
     const key = i < 8 ? `<kbd>${i + 1}</kbd>` : '';
-    const pad = i < 8 && launchPads && live ? `<span class="mbz-clip-pad">P${i + 1}</span>` : '';
+    const pad = i < 8 && S.launchPads && live ? `<span class="mbz-clip-pad">P${i + 1}</span>` : '';
     const nm = document.createElement('span');
     nm.className = 'mbz-clip-name';
     nm.textContent = p.name;
@@ -2315,9 +2315,9 @@ function renderClips() {
     const meta = document.createElement('small');
     meta.innerHTML = `${esc(p.bars)}b ${key}${pad}`;
     btn.appendChild(meta);
-    const badge = p.id === queuedPatternId
+    const badge = p.id === S.queuedPatternId
       ? '⏳'
-      : (playbackUiActive && transport.isRunning() && patternIsSounding(p.id) ? '▶' : '');
+      : (S.playbackUiActive && transport.isRunning() && patternIsSounding(p.id) ? '▶' : '');
     if (badge) {
       const badgeEl = document.createElement('span');
       badgeEl.className = 'mbz-clip-badge';
@@ -2353,7 +2353,7 @@ function layerLabelText(laneIndex) {
 
 /** Paint one Arranger layer cell without re-rendering the whole matrix. */
 function paintLaneSlotCell(cell, laneIndex, index) {
-  const lane = arrangerLanes[laneIndex];
+  const lane = S.arrangerLanes[laneIndex];
   const id = lane?.slots[index] || '';
   const p = id ? S.project.patterns.find((x) => x.id === id) : null;
   const bar = index + 1;
@@ -2440,7 +2440,7 @@ function renderArrangerLanes(len) {
 
 function renderArrange() {
   if (!arrangeEl) return;
-  const laneLength = arrangerLanes.reduce((max, lane) => Math.max(max, lane.slots?.length || 0), 0);
+  const laneLength = S.arrangerLanes.reduce((max, lane) => Math.max(max, lane.slots?.length || 0), 0);
   const len = Math.max(
     1,
     Math.min(MAX_ARRANGE_BARS, Math.max(arrangeBarCount(), laneLength || 0)),
@@ -2462,7 +2462,7 @@ function renderArrange() {
   if (arrangeAddBtn) arrangeAddBtn.disabled = len >= MAX_ARRANGE_BARS;
   if (arrangeDelBtn) arrangeDelBtn.disabled = len <= 1 || arrangeContentBars() >= len;
   if (arrangeClearBtn) {
-    arrangeClearBtn.disabled = !arrangerLanes.some((lane) => lane.slots.some(Boolean));
+    arrangeClearBtn.disabled = !S.arrangerLanes.some((lane) => lane.slots.some(Boolean));
   }
   syncArrangeLenMenu(len);
 }
@@ -2521,7 +2521,7 @@ function setArrangeBarCount(value) {
   setArrangeLenMenuOpen(false);
   if (next === current) return;
   if (next < arrangeContentBars()) return;
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: resizeSlotArray(lane.slots, next),
   }));
@@ -2531,7 +2531,7 @@ function setArrangeBarCount(value) {
 }
 
 function paintLaneSlotValue(laneIndex, index, value) {
-  const lane = arrangerLanes[laneIndex];
+  const lane = S.arrangerLanes[laneIndex];
   if (!lane || index < 0 || index >= lane.slots.length) return;
   if ((lane.slots[index] || '') === value) return;
   lane.slots[index] = value;
@@ -2540,7 +2540,7 @@ function paintLaneSlotValue(laneIndex, index, value) {
 }
 
 function paintLaneSlot(laneIndex, index, { toggle = false } = {}) {
-  const lane = arrangerLanes[laneIndex];
+  const lane = S.arrangerLanes[laneIndex];
   if (!lane || index < 0 || index >= lane.slots.length) return;
   const target = S.project.activePatternId;
   const current = lane.slots[index] || '';
@@ -2552,20 +2552,20 @@ function paintLaneSlot(laneIndex, index, { toggle = false } = {}) {
 
 function startArrangePaint(e, index, laneIndex) {
   if (e.button !== 0) return;
-  const lane = arrangerLanes[laneIndex];
+  const lane = S.arrangerLanes[laneIndex];
   if (!lane || index < 0 || index >= lane.slots.length) return;
   e.preventDefault();
   const target = S.project.activePatternId;
   const value = (lane.slots[index] || '') === target ? '' : target;
   const key = `${laneIndex}:${index}`;
-  arrangePaint = { value, laneIndex, visited: new Set([key]) };
+  S.arrangePaint = { value, laneIndex, visited: new Set([key]) };
   paintLaneSlotValue(laneIndex, index, value);
   arrangeEl?.classList.add('is-painting');
 
   const scroller = arrangeEl?.closest('.mbz-arrange-scroll');
   // Dragging against an edge scrolls the timeline while continuing the paint.
   const trackPaint = (ev) => {
-    if (!arrangePaint) return;
+    if (!S.arrangePaint) return;
     if (scroller) {
       const rect = scroller.getBoundingClientRect();
       const pad = 24;
@@ -2575,7 +2575,7 @@ function startArrangePaint(e, index, laneIndex) {
     const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.mbz-slot');
     if (hit && arrangeEl?.contains(hit)) {
       const hitLane = Number(hit.dataset.lane);
-      if (hitLane !== arrangePaint.laneIndex) return;
+      if (hitLane !== S.arrangePaint.laneIndex) return;
       const index = Number(hit.dataset.slot);
       if (Number.isFinite(index)) extendArrangePaint(index, hitLane);
     }
@@ -2586,8 +2586,8 @@ function startArrangePaint(e, index, laneIndex) {
     window.removeEventListener('pointercancel', end);
     window.removeEventListener('pointermove', trackPaint);
     arrangeEl?.classList.remove('is-painting');
-    if (!arrangePaint) return;
-    arrangePaint = null;
+    if (!S.arrangePaint) return;
+    S.arrangePaint = null;
     persist();
     renderArrange();
   };
@@ -2597,14 +2597,14 @@ function startArrangePaint(e, index, laneIndex) {
 }
 
 function extendArrangePaint(index, laneIndex) {
-  if (!arrangePaint) return;
-  if (laneIndex !== arrangePaint.laneIndex) return;
+  if (!S.arrangePaint) return;
+  if (laneIndex !== S.arrangePaint.laneIndex) return;
   const key = `${laneIndex}:${index}`;
-  if (arrangePaint.visited.has(key)) return;
-  const lane = arrangerLanes[laneIndex];
+  if (S.arrangePaint.visited.has(key)) return;
+  const lane = S.arrangerLanes[laneIndex];
   if (!lane || index < 0 || index >= lane.slots.length) return;
-  arrangePaint.visited.add(key);
-  paintLaneSlotValue(laneIndex, index, arrangePaint.value);
+  S.arrangePaint.visited.add(key);
+  paintLaneSlotValue(laneIndex, index, S.arrangePaint.value);
 }
 
 function renderSession() {
@@ -2618,9 +2618,9 @@ function renderSession() {
 function onTransportStopped() {
   cancelCountIn();
   transport.stop();
-  playbackUiActive = false;
-  queuedPatternId = null;
-  songPlayingPatternIds = new Set();
+  S.playbackUiActive = false;
+  S.queuedPatternId = null;
+  S.songPlayingPatternIds = new Set();
   clearPlayheads();
   clearMetronomeLights();
   // Stopping always ends the take: flush whatever was captured, then disarm.
@@ -2633,8 +2633,8 @@ function setPlayMode(mode) {
   const next = mode === 'song' ? 'song' : 'pattern';
   if (S.project.playMode === next) return;
   S.project.playMode = next;
-  queuedPatternId = null;
-  songPlayingPatternIds = new Set();
+  S.queuedPatternId = null;
+  S.songPlayingPatternIds = new Set();
   clearPlayheads();
   persist();
   renderSession();
@@ -2664,8 +2664,8 @@ function addPattern() {
   });
   S.project.patterns.push(pat);
   S.project.activePatternId = pat.id;
-  selectedCell = null;
-  trackPopoverId = null;
+  S.selectedCell = null;
+  S.trackPopoverId = null;
   refreshPatternViews();
   startRename(pat.id);
 }
@@ -2677,8 +2677,8 @@ function duplicateActivePattern() {
   const idx = S.project.patterns.findIndex((p) => p.id === src.id);
   S.project.patterns.splice(idx + 1, 0, copy);
   S.project.activePatternId = copy.id;
-  selectedCell = null;
-  trackPopoverId = null;
+  S.selectedCell = null;
+  S.trackPopoverId = null;
   refreshPatternViews();
   startRename(copy.id);
 }
@@ -2688,13 +2688,13 @@ function deleteActivePattern() {
   const id = S.project.activePatternId;
   S.project.patterns = S.project.patterns.filter((p) => p.id !== id);
   S.project.activePatternId = S.project.patterns[0].id;
-  if (queuedPatternId === id) queuedPatternId = null;
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  if (S.queuedPatternId === id) S.queuedPatternId = null;
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: lane.slots.map((s) => (s === id ? '' : s)),
   }));
-  selectedCell = null;
-  trackPopoverId = null;
+  S.selectedCell = null;
+  S.trackPopoverId = null;
   refreshPatternViews();
 }
 
@@ -2703,11 +2703,11 @@ function onMidiNoteOn(note, velocity, channel) {
   // Learn taps RAW midi first (DeepSeek: never learn from the routed stream).
   const slot = getLearnSlot();
   if (slot?.kind === 'pad-bulk') {
-    const entry = padMap[slot.bank]?.[slot.pad];
+    const entry = S.padMap[slot.bank]?.[slot.pad];
     if (entry) {
       entry.midiNote = note;
       if (channel != null) entry.midiChannel = channel;
-      savePadMap(padMap);
+      savePadMap(S.padMap);
     }
     if (slot.pad >= 8) {
       setLearnSlot(null);
@@ -2719,11 +2719,11 @@ function onMidiNoteOn(note, velocity, channel) {
     return;
   }
   if (slot?.kind === 'pad') {
-    const entry = padMap[slot.bank]?.[slot.pad];
+    const entry = S.padMap[slot.bank]?.[slot.pad];
     if (entry) {
       entry.midiNote = note;
       if (channel != null) entry.midiChannel = channel;
-      savePadMap(padMap);
+      savePadMap(S.padMap);
     }
     setLearnSlot(null);
     renderPads();
@@ -2731,10 +2731,10 @@ function onMidiNoteOn(note, velocity, channel) {
     return;
   }
   // Route by (channel, note) membership in the ACTIVE S.bank — not channel role.
-  const hit = findPadByNote(padMap, bank, note, channel);
+  const hit = findPadByNote(S.padMap, bank, note, channel);
   if (hit) {
     // Launch mode: hardware pads P1–P8 trigger the clip S.bank, never S.audition.
-    if (launchPads) {
+    if (S.launchPads) {
       const pat = S.project.patterns[hit.padNum - 1];
       if (pat) queuePattern(pat.id);
       flashPad(hit.padNum);
@@ -2749,7 +2749,7 @@ function onMidiNoteOn(note, velocity, channel) {
   // Drift hint: pad expects a different channel than what arrived.
   if (channel != null) {
     for (const b of ['A', 'B']) {
-      for (const [padNum, entry] of Object.entries(padMap[b] || {})) {
+      for (const [padNum, entry] of Object.entries(S.padMap[b] || {})) {
         if (entry?.midiNote === note && (entry?.midiChannel ?? DEFAULT_PAD_CHANNEL) !== channel) {
           midiPill.textContent = `MIDI: pad ${b}${padNum} expects Ch ${(entry.midiChannel ?? 9) + 1}, got Ch ${channel + 1} — relearn?`;
           midiPill.dataset.kind = 'none';
@@ -2764,7 +2764,7 @@ function onMidiNoteOff(note) {
   releaseKey(`midi:${note}`);
   // Hardware pad note-off releases the repeat/arp hold for that pad, if any.
   for (const b of ['A', 'B']) {
-    for (const [padNum, entry] of Object.entries(padMap[b] || {})) {
+    for (const [padNum, entry] of Object.entries(S.padMap[b] || {})) {
       if (entry?.midiNote !== note) continue;
       releasePadPerform(b, Number(padNum));
     }
@@ -2776,12 +2776,12 @@ function onMidiCC(cc, value, channel) {
   const slot = getLearnSlot();
   // Split Learn: knob-cc (which physical knob am I?) vs knob-param (not used here).
   if (slot?.kind === 'knob' || slot?.kind === 'knob-cc') {
-    const knobId = slot.knobId ?? knobMap.knobs[slot.index]?.id;
-    const knob = knobMap.knobs.find((k) => k.id === knobId);
+    const knobId = slot.knobId ?? S.knobMap.knobs[slot.index]?.id;
+    const knob = S.knobMap.knobs.find((k) => k.id === knobId);
     if (knob) {
       knob.cc = cc & 0x7f;
       if (channel != null) knob.channel = null; // Any channel by default; strict in popover
-      saveKnobMap(knobMap);
+      saveKnobMap(S.knobMap);
     }
     setLearnSlot(null);
     renderKnobs();
@@ -2790,38 +2790,38 @@ function onMidiCC(cc, value, channel) {
   }
   // Stick Y learn: next CC binds stick Y (swallowed, not applied).
   if (slot?.kind === 'stick-y') {
-    stickMap.yCC = cc & 0x7f;
-    if (stickMap.xCC === stickMap.yCC && stickMap.xSource === 'cc') {
-      stickMap.xCC = (stickMap.yCC + 16) & 0x7f; // keep X/Y apart
+    S.stickMap.yCC = cc & 0x7f;
+    if (S.stickMap.xCC === S.stickMap.yCC && S.stickMap.xSource === 'cc') {
+      S.stickMap.xCC = (S.stickMap.yCC + 16) & 0x7f; // keep X/Y apart
     }
-    saveStickMap(stickMap);
+    saveStickMap(S.stickMap);
     setLearnSlot(null);
     syncStickUI();
-    pushMidiLog(`stick Y ← cc ${stickMap.yCC}`);
+    pushMidiLog(`stick Y ← cc ${S.stickMap.yCC}`);
     return;
   }
   // Stick X-CC learn (for Editor-remapped sticks sending X as CC).
   if (slot?.kind === 'stick-x') {
-    stickMap.xCC = cc & 0x7f;
-    stickMap.xSource = 'cc';
-    saveStickMap(stickMap);
+    S.stickMap.xCC = cc & 0x7f;
+    S.stickMap.xSource = 'cc';
+    saveStickMap(S.stickMap);
     setLearnSlot(null);
     syncStickUI();
-    pushMidiLog(`stick X ← cc ${stickMap.xCC}`);
+    pushMidiLog(`stick X ← cc ${S.stickMap.xCC}`);
     return;
   }
   const ccNum = cc & 0x7f;
   // Stick Y (mod): handled here even with no knob bound to that CC.
-  if (ccNum === (stickMap.yCC & 0x7f)) {
+  if (ccNum === (S.stickMap.yCC & 0x7f)) {
     setStickY(value / 127, 'midi');
   }
   // Stick X via CC (Editor-remapped sticks): bipolar around 64.
-  if ((stickMap.xSource === 'cc' || stickMap.xSource === 'auto') && ccNum === (stickMap.xCC & 0x7f)) {
+  if ((S.stickMap.xSource === 'cc' || S.stickMap.xSource === 'auto') && ccNum === (S.stickMap.xCC & 0x7f)) {
     const v = Math.min(1, Math.max(-1, (value - 64) / 63));
-    if (stickMap.xSource === 'cc' || Math.abs(value - 64) > 2) setStickX(v, 'midi');
+    if (S.stickMap.xSource === 'cc' || Math.abs(value - 64) > 2) setStickX(v, 'midi');
   }
   // Channel-aware: knob with channel:null accepts any; strict knobs filter.
-  const hits = knobMap.knobs.filter((k) => k.cc === (cc & 0x7f)
+  const hits = S.knobMap.knobs.filter((k) => k.cc === (cc & 0x7f)
     && (k.channel == null || channel == null || k.channel === channel));
   if (!hits.length) {
     // Fallback: legacy index lookup during migration window
@@ -2830,19 +2830,19 @@ function onMidiCC(cc, value, channel) {
     return;
   }
   dispatchCC({
-    cc: cc & 0x7f, value, map: knobMap,
+    cc: cc & 0x7f, value, map: S.knobMap,
     getPattern: activePattern,
     onKnobUI: paintKnobArc,
   });
   // Keep transport inputs + FX strip in sync (they are views on the same params)
   syncControlsFromProject();
   syncFxStrip();
-  if (knobPopoverKnob) renderKnobPopoverValues();
+  if (S.knobPopoverKnob) renderKnobPopoverValues();
 }
 
 function onMidiBend(value) {
   pushMidiLog(`bend ${Math.round(value * 8192)}`);
-  if (stickMap.xSource === 'cc') { paintStick(); return; } // X comes from CC, ignore bend
+  if (S.stickMap.xSource === 'cc') { paintStick(); return; } // X comes from CC, ignore bend
   setStickX(Math.min(1, Math.max(-1, value)), 'midi');
 }
 
@@ -2857,7 +2857,7 @@ function updateMidiStatus(status) {
 
 // ---------- stick engine: assignable X/Y with on-screen fallback ----------
 function applyStickXTarget(x) {
-  const t = stickMap.xTarget || 'bend';
+  const t = S.stickMap.xTarget || 'bend';
   if (t === 'off') return;
   if (t === 'bend') {
     try { setStickBendCents(x * BEND_RANGE_CENTS); } catch { /* pre-gesture */ }
@@ -2872,7 +2872,7 @@ function applyStickXTarget(x) {
 }
 
 function applyStickYTarget(y) {
-  const t = stickMap.yTarget || 'vibrato';
+  const t = S.stickMap.yTarget || 'vibrato';
   if (t === 'off') return;
   if (t === 'vibrato') {
     try { setStickVibrato(y); } catch { /* pre-gesture */ }
@@ -2887,37 +2887,37 @@ function applyStickYTarget(y) {
 
 function paintStick() {
   if (joyDot) {
-    joyDot.style.left = `${(joyX * 0.5 + 0.5) * 100}%`;
-    joyDot.style.top = `${(1 - joyY) * 100}%`;
+    joyDot.style.left = `${(S.joyX * 0.5 + 0.5) * 100}%`;
+    joyDot.style.top = `${(1 - S.joyY) * 100}%`;
   }
-  if (joyReadout) joyReadout.textContent = `X ${joyX.toFixed(2)} Y ${joyY.toFixed(2)}`;
+  if (joyReadout) joyReadout.textContent = `X ${S.joyX.toFixed(2)} Y ${S.joyY.toFixed(2)}`;
   if (stickXSlider && document.activeElement !== stickXSlider) {
-    stickXSlider.value = String(Math.round(joyX * 100));
+    stickXSlider.value = String(Math.round(S.joyX * 100));
   }
   if (stickYSlider && document.activeElement !== stickYSlider) {
-    stickYSlider.value = String(Math.round(joyY * 127));
+    stickYSlider.value = String(Math.round(S.joyY * 127));
   }
 }
 
 function setStickX(v, origin) {
-  joyX = Math.min(1, Math.max(-1, Number(v) || 0));
+  S.joyX = Math.min(1, Math.max(-1, Number(v) || 0));
   try { ensureAudio(); } catch { /* fallback still paints */ }
-  applyStickXTarget(joyX);
+  applyStickXTarget(S.joyX);
   paintStick();
   syncControlsFromProject();
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern(), paintKnobArc);
+  refreshKnobUIFromParams(S.knobMap, activePattern(), paintKnobArc);
   if (origin === 'midi' && stickHint) stickHint.textContent = 'hw stick heard — targets applied.';
 }
 
 function setStickY(v, origin) {
-  joyY = Math.min(1, Math.max(0, Number(v) || 0));
+  S.joyY = Math.min(1, Math.max(0, Number(v) || 0));
   try { ensureAudio(); } catch { /* fallback still paints */ }
-  applyStickYTarget(joyY);
+  applyStickYTarget(S.joyY);
   paintStick();
   syncControlsFromProject();
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern(), paintKnobArc);
+  refreshKnobUIFromParams(S.knobMap, activePattern(), paintKnobArc);
   if (origin === 'midi' && stickHint) stickHint.textContent = 'hw stick heard — targets applied.';
 }
 
@@ -2925,23 +2925,23 @@ function syncStickUI() {
   if (stickXSel) {
     stickXSel.innerHTML = STICK_X_OPTIONS
       .map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
-    stickXSel.value = stickMap.xTarget;
+    stickXSel.value = S.stickMap.xTarget;
   }
   if (stickYSel) {
     stickYSel.innerHTML = STICK_Y_OPTIONS
       .map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
-    stickYSel.value = stickMap.yTarget;
+    stickYSel.value = S.stickMap.yTarget;
   }
   if (stickXSrcSel) {
     stickXSrcSel.innerHTML = STICK_X_SOURCES
       .map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
-    stickXSrcSel.value = stickMap.xSource;
+    stickXSrcSel.value = S.stickMap.xSource;
   }
   if (stickYccInput && document.activeElement !== stickYccInput) {
-    stickYccInput.value = String(stickMap.yCC & 0x7f);
+    stickYccInput.value = String(S.stickMap.yCC & 0x7f);
   }
-  if (stickSpringX) stickSpringX.checked = stickMap.springX !== false;
-  if (stickSpringY) stickSpringY.checked = stickMap.springY !== false;
+  if (stickSpringX) stickSpringX.checked = S.stickMap.springX !== false;
+  if (stickSpringY) stickSpringY.checked = S.stickMap.springY !== false;
   const slot = getLearnSlot();
   if (stickLearnBtn) {
     stickLearnBtn.classList.toggle('is-learning', slot?.kind === 'stick-y');
@@ -2951,25 +2951,25 @@ function syncStickUI() {
 }
 
 if (stickXSel) stickXSel.addEventListener('change', () => {
-  stickMap.xTarget = stickXSel.value;
-  saveStickMap(stickMap);
-  applyStickXTarget(joyX);
+  S.stickMap.xTarget = stickXSel.value;
+  saveStickMap(S.stickMap);
+  applyStickXTarget(S.joyX);
   syncFxStrip();
 });
 if (stickYSel) stickYSel.addEventListener('change', () => {
-  stickMap.yTarget = stickYSel.value;
-  saveStickMap(stickMap);
-  applyStickYTarget(joyY);
+  S.stickMap.yTarget = stickYSel.value;
+  saveStickMap(S.stickMap);
+  applyStickYTarget(S.joyY);
   syncFxStrip();
 });
 if (stickXSrcSel) stickXSrcSel.addEventListener('change', () => {
-  stickMap.xSource = stickXSrcSel.value;
-  saveStickMap(stickMap);
+  S.stickMap.xSource = stickXSrcSel.value;
+  saveStickMap(S.stickMap);
   syncStickUI();
 });
 if (stickYccInput) stickYccInput.addEventListener('change', () => {
-  stickMap.yCC = Math.min(127, Math.max(0, parseInt(stickYccInput.value, 10) || 0));
-  saveStickMap(stickMap);
+  S.stickMap.yCC = Math.min(127, Math.max(0, parseInt(stickYccInput.value, 10) || 0));
+  saveStickMap(S.stickMap);
   syncStickUI();
 });
 if (stickLearnBtn) stickLearnBtn.addEventListener('click', () => {
@@ -2979,12 +2979,12 @@ if (stickLearnBtn) stickLearnBtn.addEventListener('click', () => {
   renderKnobs();
 });
 if (stickSpringX) stickSpringX.addEventListener('change', () => {
-  stickMap.springX = !!stickSpringX.checked;
-  saveStickMap(stickMap);
+  S.stickMap.springX = !!stickSpringX.checked;
+  saveStickMap(S.stickMap);
 });
 if (stickSpringY) stickSpringY.addEventListener('change', () => {
-  stickMap.springY = !!stickSpringY.checked;
-  saveStickMap(stickMap);
+  S.stickMap.springY = !!stickSpringY.checked;
+  saveStickMap(S.stickMap);
 });
 if (stickXSlider) stickXSlider.addEventListener('input', () => {
   setStickX((parseInt(stickXSlider.value, 10) || 0) / 100, 'screen');
@@ -2993,10 +2993,10 @@ if (stickYSlider) stickYSlider.addEventListener('input', () => {
   setStickY((parseInt(stickYSlider.value, 10) || 0) / 127, 'screen');
 });
 if (stickXSlider) stickXSlider.addEventListener('change', () => {
-  if (stickMap.springX !== false) setStickX(0, 'screen');
+  if (S.stickMap.springX !== false) setStickX(0, 'screen');
 });
 if (stickYSlider) stickYSlider.addEventListener('change', () => {
-  if (stickMap.springY !== false) setStickY(0, 'screen');
+  if (S.stickMap.springY !== false) setStickY(0, 'screen');
 });
 if (joyBox) {
   let dragging = false;
@@ -3016,8 +3016,8 @@ if (joyBox) {
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
-    if (stickMap.springX !== false) setStickX(0, 'screen');
-    if (stickMap.springY !== false) setStickY(0, 'screen');
+    if (S.stickMap.springX !== false) setStickX(0, 'screen');
+    if (S.stickMap.springY !== false) setStickY(0, 'screen');
     paintStick();
   };
   joyBox.addEventListener('pointerup', endDrag);
@@ -3043,7 +3043,7 @@ swingInput.addEventListener('input', () => {
   try { getParam('swing')?.set(clamp01(parseInt(swingInput.value, 10) / 100)); }
   catch { S.project.swing = clamp01(parseInt(swingInput.value, 10) / 100); persist(); }
   syncControlsFromProject();
-  if (!knobPopoverKnob) refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
+  if (!S.knobPopoverKnob) refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
   else renderKnobPopoverValues();
 });
 sigSelect.addEventListener('change', () => {
@@ -3079,7 +3079,7 @@ barsSelect.addEventListener('change', () => {
 modeLiveBtn?.addEventListener('click', () => setPlayMode('pattern'));
 modeSongBtn?.addEventListener('click', () => setPlayMode('song'));
 launchBtn?.addEventListener('click', () => {
-  launchPads = !launchPads;
+  S.launchPads = !S.launchPads;
   renderSession();
   renderPads();
 });
@@ -3123,7 +3123,7 @@ if (window.ResizeObserver) {
 arrangeAddBtn?.addEventListener('click', () => {
   const len = arrangeCanvasBars();
   if (len >= MAX_ARRANGE_BARS) return;
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: resizeSlotArray(lane.slots, len + 1),
   }));
@@ -3134,7 +3134,7 @@ arrangeAddBtn?.addEventListener('click', () => {
 arrangeDelBtn?.addEventListener('click', () => {
   const len = arrangeCanvasBars();
   if (len <= 1 || arrangeContentBars() >= len) return;
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: resizeSlotArray(lane.slots, len - 1),
   }));
@@ -3143,8 +3143,8 @@ arrangeDelBtn?.addEventListener('click', () => {
   restartSongLoop();
 });
 arrangeClearBtn?.addEventListener('click', () => {
-  if (!arrangerLanes.some((lane) => lane.slots.some(Boolean))) return;
-  arrangerLanes = arrangerLanes.map((lane) => ({
+  if (!S.arrangerLanes.some((lane) => lane.slots.some(Boolean))) return;
+  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
     ...lane,
     slots: lane.slots.map(() => ''),
   }));
@@ -3174,7 +3174,7 @@ document.addEventListener('pointerdown', (e) => {
   if (trackAddMenu && !trackAddMenu.hidden && !e.target.closest?.('.mbz-track-add')) {
     trackAddMenu.hidden = true;
   }
-  if (!trackPopoverId) return;
+  if (!S.trackPopoverId) return;
   if (e.target.closest?.('.mbz-track-pop')) return;
   if (e.target.closest?.('.mbz-ch-name')) return; // the name button toggles itself
   if (e.target.closest?.('.mbz-browser') || document.body.classList.contains('mbz-browser-open')) return;
@@ -3214,20 +3214,20 @@ if (fxFilter) fxFilter.addEventListener('input', () => {
     if (f) f.set(f.fromNorm(clamp01(parseInt(fxFilter.value, 10) / 100)));
   } catch { /* ignore */ }
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
-  if (knobPopoverKnob) renderKnobPopoverValues();
+  refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
+  if (S.knobPopoverKnob) renderKnobPopoverValues();
 });
 if (fxDelay) fxDelay.addEventListener('input', () => {
   try { getParam('delayMix')?.set(clamp01(parseInt(fxDelay.value, 10) / 100)); } catch { /* ignore */ }
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
-  if (knobPopoverKnob) renderKnobPopoverValues();
+  refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
+  if (S.knobPopoverKnob) renderKnobPopoverValues();
 });
 if (fxVerb) fxVerb.addEventListener('input', () => {
   try { getParam('reverbMix')?.set(clamp01(parseInt(fxVerb.value, 10) / 100)); } catch { /* ignore */ }
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
-  if (knobPopoverKnob) renderKnobPopoverValues();
+  refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
+  if (S.knobPopoverKnob) renderKnobPopoverValues();
 });
 if (fxMaster) fxMaster.addEventListener('input', () => {
   try {
@@ -3235,13 +3235,13 @@ if (fxMaster) fxMaster.addEventListener('input', () => {
     if (m) m.set(m.fromNorm(clamp01(parseInt(fxMaster.value, 10) / 100)));
   } catch { /* ignore */ }
   syncFxStrip();
-  refreshKnobUIFromParams(knobMap, activePattern, paintKnobArc);
-  if (knobPopoverKnob) renderKnobPopoverValues();
+  refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
+  if (S.knobPopoverKnob) renderKnobPopoverValues();
 });
 velInput.addEventListener('input', () => {
-  if (!selectedCell) return;
-  const ch = findChannel(selectedCell.channelId);
-  const step = ch?.steps[selectedCell.stepIndex];
+  if (!S.selectedCell) return;
+  const ch = findChannel(S.selectedCell.channelId);
+  const step = ch?.steps[S.selectedCell.stepIndex];
   if (!step) return;
   step.velocity = clamp01(parseInt(velInput.value, 10) / 100);
   velVal.textContent = `${velInput.value}%`;
@@ -3249,23 +3249,23 @@ velInput.addEventListener('input', () => {
 });
 
 document.querySelector('[data-oct-down]').addEventListener('click', () => {
-  baseOct = Math.max(1, baseOct - 1);
+  S.baseOct = Math.max(1, S.baseOct - 1);
   renderKeyboard();
 });
 document.querySelector('[data-oct-up]').addEventListener('click', () => {
-  baseOct = Math.min(5, baseOct + 1);
+  S.baseOct = Math.min(5, S.baseOct + 1);
   renderKeyboard();
 });
-document.querySelector('[data-S.bank-a]').addEventListener('click', () => {
+document.querySelector('[data-bank-a]').addEventListener('click', () => {
   S.bank = 'A';
-  document.querySelector('[data-S.bank-a]').classList.add('is-active');
-  document.querySelector('[data-S.bank-b]').classList.remove('is-active');
+  document.querySelector('[data-bank-a]').classList.add('is-active');
+  document.querySelector('[data-bank-b]').classList.remove('is-active');
   renderPads();
 });
-document.querySelector('[data-S.bank-b]').addEventListener('click', () => {
+document.querySelector('[data-bank-b]').addEventListener('click', () => {
   S.bank = 'B';
-  document.querySelector('[data-S.bank-b]').classList.add('is-active');
-  document.querySelector('[data-S.bank-a]').classList.remove('is-active');
+  document.querySelector('[data-bank-b]').classList.add('is-active');
+  document.querySelector('[data-bank-a]').classList.remove('is-active');
   renderPads();
 });
 document.querySelector('[data-S.audition]').addEventListener('click', (e) => {
@@ -3288,13 +3288,13 @@ captureBtn.addEventListener('click', () => {
   }
   // Keep the origin handed over by the running loop (`onStep(0)`) instead of
   // stamping "now": a mid-play take then quantizes to the grid it hears.
-  const armOrigin = loopOriginTime || ensureAudio().currentTime;
-  loopOriginTime = armOrigin;
+  const armOrigin = S.loopOriginTime || ensureAudio().currentTime;
+  S.loopOriginTime = armOrigin;
   beginTake(armOrigin);
 });
 recordModeSelect?.addEventListener('change', () => {
   const next = RECORD_MODES.includes(recordModeSelect.value) ? recordModeSelect.value : 'overdub';
-  recordMode = next;
+  S.recordMode = next;
   saveRecordModePref(next);
   recordModeSelect.value = next;
   setGridNotice(next === 'replace'
@@ -3305,7 +3305,7 @@ document.querySelector('[data-grid-undo]').addEventListener('click', () => {
   const pat = activePattern();
   // A take still armed is closed first, so undo rolls back the whole take.
   if (S.capturing) endTake();
-  const snap = takeSnapshot;
+  const snap = S.takeSnapshot;
   if (!pat || !snap) {
     setGridNotice('undo take: nothing to roll back');
     return;
@@ -3315,11 +3315,11 @@ document.querySelector('[data-grid-undo]').addEventListener('click', () => {
     setGridNotice('undo take: nothing to roll back');
     return;
   }
-  takeSnapshot = null;
-  lastTake = null;
-  capturePass = 0;
-  captureNotes = 0;
-  selectedCell = null;
+  S.takeSnapshot = null;
+  S.lastTake = null;
+  S.capturePass = 0;
+  S.captureNotes = 0;
+  S.selectedCell = null;
   refreshPatternViews();
   updateUndoButton();
   setGridNotice(
@@ -3327,15 +3327,15 @@ document.querySelector('[data-grid-undo]').addEventListener('click', () => {
   );
 });
 metroBtn?.addEventListener('click', () => {
-  metronomePrefs = normalizeMetronomePrefs({ enabled: !metronomePrefs.enabled });
-  saveMetronomePrefs(metronomePrefs);
-  if (!metronomePrefs.enabled) silencePendingClicks();
+  S.metronomePrefs = normalizeMetronomePrefs({ enabled: !S.metronomePrefs.enabled });
+  saveMetronomePrefs(S.metronomePrefs);
+  if (!S.metronomePrefs.enabled) silencePendingClicks();
   renderMetronome();
 });
 staffViewBtn?.addEventListener('click', () => {
-  gridView = gridView === 'staff' ? 'grid' : 'staff';
-  saveGridViewPrefs({ mode: gridView });
-  if (gridView === 'staff') trackPopoverId = null;
+  S.gridView = S.gridView === 'staff' ? 'grid' : 'staff';
+  saveGridViewPrefs({ mode: S.gridView });
+  if (S.gridView === 'staff') S.trackPopoverId = null;
   renderGrid();
   updateVelocityUi();
 });
@@ -3343,7 +3343,7 @@ document.querySelector('[data-grid-clear]').addEventListener('click', () => {
   const pat = activePattern();
   if (!pat) return;
   for (const ch of pat.channels) ch.steps = ch.steps.map(() => null);
-  selectedCell = null;
+  S.selectedCell = null;
   persist();
   renderGrid();
   updateVelocityUi();
@@ -3357,18 +3357,18 @@ document.querySelector('[data-grid-tidy]').addEventListener('click', () => {
     setGridNotice('tidy: nothing to remove');
     return;
   }
-  selectedCell = null;
+  S.selectedCell = null;
   refreshPatternViews();
   setGridNotice(`tidy: removed ${removed} empty row${removed === 1 ? '' : 's'} (${before} → ${pat.channels.length})`);
 });
 document.querySelector('[data-grid-reset]').addEventListener('click', () => {
   S.project = resetMbzProject();
-  queuedPatternId = null;
-  songPlayingPatternIds = new Set();
-  renamePatternId = null;
-  trackPopoverId = null;
-  arrangePaint = null;
-  launchPads = false;
+  S.queuedPatternId = null;
+  S.songPlayingPatternIds = new Set();
+  S.renamePatternId = null;
+  S.trackPopoverId = null;
+  S.arrangePaint = null;
+  S.launchPads = false;
   reloadArrangerLanes();
   persist();
   syncControlsFromProject();
@@ -3387,47 +3387,47 @@ projectFileInput?.addEventListener('change', async () => {
   await importProjectFile(file);
 });
 keysCurveSel.addEventListener('change', () => {
-  keysCurve = keysCurveSel.value;
-  saveKeysCurvePref(keysCurve);
+  S.keysCurve = keysCurveSel.value;
+  saveKeysCurvePref(S.keysCurve);
 });
 
 // Note repeat + arpeggiator controls (prefs persist across reloads).
-keysRepeatBtn?.addEventListener('click', () => setPerformMode({ repeat: !keysPerform.repeat.enabled }));
-keysArpBtn?.addEventListener('click', () => setPerformMode({ arp: !keysPerform.arp.enabled }));
+keysRepeatBtn?.addEventListener('click', () => setPerformMode({ repeat: !S.keysPerform.repeat.enabled }));
+keysArpBtn?.addEventListener('click', () => setPerformMode({ arp: !S.keysPerform.arp.enabled }));
 repeatRateSel?.addEventListener('change', () => {
-  keysPerform.repeat.rate = repeatRateSel.value;
-  saveKeysPerformPref(keysPerform);
+  S.keysPerform.repeat.rate = repeatRateSel.value;
+  saveKeysPerformPref(S.keysPerform);
 });
 arpRateSel?.addEventListener('change', () => {
-  keysPerform.arp.rate = arpRateSel.value;
-  saveKeysPerformPref(keysPerform);
+  S.keysPerform.arp.rate = arpRateSel.value;
+  saveKeysPerformPref(S.keysPerform);
 });
 arpModeSel?.addEventListener('change', () => {
-  keysPerform.arp.mode = arpModeSel.value;
-  arpCache = { key: '', seq: [] };
-  performIndex = 0;
-  saveKeysPerformPref(keysPerform);
+  S.keysPerform.arp.mode = arpModeSel.value;
+  S.arpCache = { key: '', seq: [] };
+  S.performIndex = 0;
+  saveKeysPerformPref(S.keysPerform);
 });
 arpOctavesSel?.addEventListener('change', () => {
-  keysPerform.arp.octaves = Math.min(3, Math.max(1, parseInt(arpOctavesSel.value, 10) || 1));
-  arpCache = { key: '', seq: [] };
-  performIndex = 0;
-  saveKeysPerformPref(keysPerform);
+  S.keysPerform.arp.octaves = Math.min(3, Math.max(1, parseInt(arpOctavesSel.value, 10) || 1));
+  S.arpCache = { key: '', seq: [] };
+  S.performIndex = 0;
+  saveKeysPerformPref(S.keysPerform);
 });
 arpLatchInput?.addEventListener('change', () => {
-  keysPerform.arp.latch = arpLatchInput.checked;
-  if (!keysPerform.arp.latch) latchedArpNotes = [];
-  saveKeysPerformPref(keysPerform);
+  S.keysPerform.arp.latch = arpLatchInput.checked;
+  if (!S.keysPerform.arp.latch) S.latchedArpNotes = [];
+  saveKeysPerformPref(S.keysPerform);
   refreshPerformClock();
 });
 
 // Never leave performance notes running when the tab loses focus.
 window.addEventListener('blur', () => {
-  heldNumpadPads.clear();
-  if (!performHolds.size && !latchedArpNotes.length) return;
+  S.heldNumpadPads.clear();
+  if (!S.performHolds.size && !S.latchedArpNotes.length) return;
   for (const holdId of [...performHolds.keys()]) clearKeyHighlight(holdId);
-  performHolds.clear();
-  heldPc.clear();
+  S.performHolds.clear();
+  S.heldPc.clear();
   stopPerform();
 });
 
@@ -3451,8 +3451,8 @@ window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || isTypingTarget(e.target)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    if (e.repeat || heldNumpadPads.has(padNum)) return;
-    heldNumpadPads.set(padNum, S.bank);
+    if (e.repeat || S.heldNumpadPads.has(padNum)) return;
+    S.heldNumpadPads.set(padNum, S.bank);
     triggerPad(padNum);
     return;
   }
@@ -3468,25 +3468,25 @@ window.addEventListener('keydown', (e) => {
   const offset = PC_NOTE_OFFSETS[e.code];
   if (offset == null) return;
   e.preventDefault();
-  if (heldPc.has(e.code)) return;
-  heldPc.add(e.code);
-  const { pitch, octave } = pitchOct(midiFromBase(baseOct, offset));
+  if (S.heldPc.has(e.code)) return;
+  S.heldPc.add(e.code);
+  const { pitch, octave } = pitchOct(midiFromBase(S.baseOct, offset));
   auditionKey(pitch, octave, `pc:${pitch}|${octave}`, 0.85);
 });
 window.addEventListener('keyup', (e) => {
   // Release on the S.bank the pad was pressed on, even if the S.bank changed since.
   const padNum = padFromNumpadCode(e.code);
-  if (padNum != null && heldNumpadPads.has(padNum)) {
-    const pressBank = heldNumpadPads.get(padNum);
-    heldNumpadPads.delete(padNum);
+  if (padNum != null && S.heldNumpadPads.has(padNum)) {
+    const pressBank = S.heldNumpadPads.get(padNum);
+    S.heldNumpadPads.delete(padNum);
     releasePadPerform(pressBank, padNum);
     return;
   }
-  if (!heldPc.has(e.code)) return;
-  heldPc.delete(e.code);
+  if (!S.heldPc.has(e.code)) return;
+  S.heldPc.delete(e.code);
   const offset = PC_NOTE_OFFSETS[e.code];
   if (offset == null) return;
-  const { pitch, octave } = pitchOct(midiFromBase(baseOct, offset));
+  const { pitch, octave } = pitchOct(midiFromBase(S.baseOct, offset));
   releaseKey(`pc:${pitch}|${octave}`);
 });
 
@@ -3496,7 +3496,7 @@ function syncControlsFromProject() {
   swingVal.textContent = `${Math.round(clamp01(S.project.swing) * 100)}%`;
   sigSelect.value = `${S.project.timeSignature[0]}/${S.project.timeSignature[1]}`;
   barsSelect.value = String(getBars());
-  if (recordModeSelect) recordModeSelect.value = recordMode;
+  if (recordModeSelect) recordModeSelect.value = S.recordMode;
   renderMetronome();
   renderKeysInstrumentButton();
   updateProjectNote();
@@ -3504,8 +3504,8 @@ function syncControlsFromProject() {
 
 /** Paint the keys sound button + live sample state. */
 function renderKeysInstrumentButton() {
-  const resolved = resolveInstrument(keysInstrumentId || DEFAULT_KEYS_INSTRUMENT);
-  keysInstrumentId = resolved.id;
+  const resolved = resolveInstrument(S.keysInstrumentId || DEFAULT_KEYS_INSTRUMENT);
+  S.keysInstrumentId = resolved.id;
   const span = keysInst?.querySelector('span');
   const dot = keysInst?.querySelector('.mbz-sound-dot');
   const state = sampleStatus(resolved.id).state;
@@ -3519,10 +3519,10 @@ function renderKeysInstrumentButton() {
 
 function setKeysInstrument(id) {
   const resolved = resolveInstrument(id);
-  keysInstrumentId = resolved.id;
-  saveKeysInstrumentPref(keysInstrumentId);
+  S.keysInstrumentId = resolved.id;
+  saveKeysInstrumentPref(S.keysInstrumentId);
   renderKeysInstrumentButton();
-  ensureSample(keysInstrumentId).then(renderKeysInstrumentButton);
+  ensureSample(S.keysInstrumentId).then(renderKeysInstrumentButton);
 }
 
 connectMbzMidi({
@@ -3568,9 +3568,9 @@ if (fwBtn) {
 
 // Restore persisted keys instrument/curve prefs before first render.
 const prefInst = loadKeysInstrumentPref();
-if (prefInst) keysInstrumentId = resolveInstrument(prefInst).id;
+if (prefInst) S.keysInstrumentId = resolveInstrument(prefInst).id;
 const prefCurve = loadKeysCurvePref();
-if (prefCurve) { keysCurve = prefCurve; keysCurveSel.value = prefCurve; }
+if (prefCurve) { S.keysCurve = prefCurve; keysCurveSel.value = prefCurve; }
 syncPerformControls({ revealActive: true });
 
 syncControlsFromProject();
@@ -3602,11 +3602,11 @@ onSamplerStatus(() => {
   renderKeysInstrumentButton();
   renderPadKits();
 });
-preloadDefaults(keysInstrumentId);
+preloadDefaults(S.keysInstrumentId);
 keysInst?.addEventListener('click', () => {
   openSoundBrowser({
     target: 'note',
-    selectedId: keysInstrumentId,
+    selectedId: S.keysInstrumentId,
     title: 'keys instrument',
     onSelect: setKeysInstrument,
   });
