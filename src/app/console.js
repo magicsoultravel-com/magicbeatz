@@ -95,13 +95,6 @@ const { renderKnobs, renderKnobPopoverValues, syncParamRegistry, paintKnobArc, a
   createKnobsUi({ activePattern, syncControlsFromProject, syncFxStrip, persist, renderGrid });
 const { renderPadEditors } = createPadEditors({ renderPads: () => renderPads(), padLabel, pitchOct, PITCH_LABELS });
 
-
-function setPlaying(playing) {
-  playBtn.disabled = playing;
-  stopBtn.disabled = !playing;
-  updateProjectNote();
-}
-
 const metroUi = createMetronomeUi({ getBpm, renderGrid, updateVelocityUi });
 const { renderMetronome, renderGridViewButton, scheduleMetronomeBeat, fireMetronomeClick, clearMetronomeLights, silencePendingClicks, startCountIn, cancelCountIn } = metroUi;
 const playback = createPlayback({ fireMetronomeClick: (...x) => metroUi.fireMetronomeClick(...x), scheduleMetronomeBeat: (...x) => metroUi.scheduleMetronomeBeat(...x), startCountIn: () => metroUi.startCountIn(), cancelCountIn: () => metroUi.cancelCountIn(), clearMetronomeLights: () => metroUi.clearMetronomeLights(), setPlaying, setActivePattern: (...x) => setActivePattern(...x), renderSession: () => renderSession(), onTransportStopped: () => onTransportStopped(), renderGrid: () => renderGrid(), updateVelocityUi: () => updateVelocityUi(), setGridNotice: (...x) => setGridNotice(...x), uniqueTrackName: (...x) => uniqueTrackName(...x) });
@@ -116,9 +109,77 @@ const { findChannel, trackName, setGridNotice, syncTrackRow, renderGrid } = crea
 const { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack } = createStepEditor({ findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews, syncParamRegistry, renderKnobs, paintKnobArc });
 const { setActivePattern, queuePattern, renderSession, onTransportStopped, setPlayMode, refreshPatternViews } = createSession({ transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject, renderGrid, renderPads, updateVelocityUi, syncParamRegistry, renderKnobs });
 
-// ---------- metronome + count-in ----------
 
-// ---------- grid view (steps ⇄ staff) ----------
+
+function setPlaying(playing) {
+  playBtn.disabled = playing;
+  stopBtn.disabled = !playing;
+  updateProjectNote();
+}
+
+// Transport-bar + session controls wiring (play/stop, bpm/swing/sig/bars, click-away).
+playBtn.addEventListener('click', () => {
+  // Already rolling (or counting in) — the stop button owns that state.
+  if (transport.isRunning()) return;
+  startPlayback();
+});
+stopBtn.addEventListener('click', () => {
+  onTransportStopped();
+});
+bpmInput.addEventListener('change', () => {
+  try { getParam('bpm')?.set(getBpm()); } catch { S.project.bpm = getBpm(); persist(); }
+  syncControlsFromProject();
+  syncParamRegistry();
+  syncFxStrip();
+  syncDelayToBpm(S.project.bpm);
+});
+swingInput.addEventListener('input', () => {
+  try { getParam('swing')?.set(clamp01(parseInt(swingInput.value, 10) / 100)); }
+  catch { S.project.swing = clamp01(parseInt(swingInput.value, 10) / 100); persist(); }
+  syncControlsFromProject();
+  refreshKnobUIFromParams(S.knobMap, activePattern, paintKnobArc);
+  renderKnobPopoverValues();
+});
+sigSelect.addEventListener('change', () => {
+  const [a, b] = sigSelect.value.split('/').map(Number);
+  S.project.timeSignature = [a || 4, b || 4];
+  // Steps-per-bar changed: every clip's grid has to follow the new signature.
+  for (const p of S.project.patterns) {
+    p.timeSignature = S.project.timeSignature;
+    resizePatternSteps(p, S.project.timeSignature);
+  }
+  persist();
+  renderGrid();
+  renderSession();
+  renderMetronome();
+  updateVelocityUi();
+});
+barsSelect.addEventListener('change', () => {
+  const pat = activePattern();
+  if (pat) {
+    pat.bars = Math.min(4, Math.max(1, parseInt(barsSelect.value, 10) || 1));
+    // Resize to the CLIP length, not the song timeline (song mode used to
+    // stretch step arrays to the whole arrangement).
+    const len = patternStepCount(pat);
+    for (const ch of pat.channels) ch.steps = Array.from({ length: len }, (_, i) => ch.steps[i] || null);
+  }
+  persist();
+  renderGrid();
+  renderSession();
+  updateVelocityUi();
+});
+
+/** Click-away for the + track menu and the per-row track editor. */
+document.addEventListener('pointerdown', (e) => {
+  if (trackAddMenu && !trackAddMenu.hidden && !e.target.closest?.('.mbz-track-add')) {
+    trackAddMenu.hidden = true;
+  }
+  if (!trackPopoverId) return;
+  if (e.target.closest?.('.mbz-track-pop')) return;
+  if (e.target.closest?.('.mbz-ch-name')) return; // the name button toggles itself
+  if (e.target.closest?.('.mbz-browser') || document.body.classList.contains('mbz-browser-open')) return;
+  closeTrackPopover();
+}, true);
 
 velInput.addEventListener('input', () => {
   if (!S.selectedCell) return;
@@ -246,15 +307,6 @@ document.querySelector('[data-grid-reset]').addEventListener('click', () => {
   renderPads();
   updateVelocityUi();
 });
-// Whole-S.project export/import: all Grids + Arranger in one JSON file.
-projectExportBtn?.addEventListener('click', exportProjectFile);
-projectImportBtn?.addEventListener('click', () => projectFileInput?.click());
-projectFileInput?.addEventListener('change', async () => {
-  const [file] = projectFileInput.files || [];
-  // Reset first so picking the same file twice still fires `change`.
-  projectFileInput.value = '';
-  await importProjectFile(file);
-});
 keysCurveSel.addEventListener('change', () => {
   S.keysCurve = keysCurveSel.value;
   saveKeysCurvePref(S.keysCurve);
@@ -294,7 +346,7 @@ arpLatchInput?.addEventListener('change', () => {
 window.addEventListener('blur', () => {
   S.heldNumpadPads.clear();
   if (!S.performHolds.size && !S.latchedArpNotes.length) return;
-  for (const holdId of [...performHolds.keys()]) clearKeyHighlight(holdId);
+  for (const holdId of [...S.performHolds.keys()]) clearKeyHighlight(holdId);
   S.performHolds.clear();
   S.heldPc.clear();
   stopPerform();
