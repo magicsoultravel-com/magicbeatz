@@ -23,7 +23,7 @@ export function reloadArrangerLanes() {
   S.arrangerLanes = laneSlotsFromProject(arrangeBarCount());
 }
 
-function resizeSlotArray(slots, length) {
+export function resizeSlotArray(slots, length) {
   return Array.from({ length }, (_, i) => slots?.[i] || '');
 }
 
