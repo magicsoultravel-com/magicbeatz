@@ -1,6 +1,6 @@
 /**
- * Synth voices for magicBeatz — percussion one-shots + pitched instruments.
- * All route through the master bus.
+ * Synth voices for magicbeatz — pitched instruments.
+ * Percussion is sampled (see percussion.js); all voices route through the master bus.
  */
 import { getAudioContext, getMasterBus, peekAudioContext } from './context.js';
 import { pitchToIndex } from '../theory/music.js';
@@ -11,281 +11,17 @@ function connectVoice(gainNode) {
   gainNode.connect(getMasterBus());
 }
 
-function noiseBuffer(ctx, durationSec = 0.2) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i += 1) {
-    data[i] = Math.random() * 2 - 1;
-  }
-  return buf;
-}
-
-export function velGain(velocity, base) {
+function velGain(velocity, base) {
   const v = Math.min(1, Math.max(0, velocity ?? 0.8));
   return base * (0.35 + 0.65 * v);
 }
 
-export function pitchToFreq(pitch, octave = 4) {
+function pitchToFreq(pitch, octave = 4) {
   const idx = pitchToIndex(pitch);
   if (idx < 0) return null;
   const midi = 60 + (octave - 4) * 12 + idx;
   return 440 * 2 ** ((midi - 69) / 12);
 }
-
-/** Kick: sine pitch drop. */
-export function playKick(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(150, t);
-  osc.frequency.exponentialRampToValueAtTime(45, t + 0.08);
-  const g = velGain(velocity, 0.55);
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-  osc.connect(gain);
-  connectVoice(gain);
-  osc.start(t);
-  osc.stop(t + 0.3);
-}
-
-/** Snare: noise burst + short tone. */
-export function playSnare(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const g = velGain(velocity, 0.35);
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuffer(ctx, 0.25);
-  const noiseFilter = ctx.createBiquadFilter();
-  noiseFilter.type = 'highpass';
-  noiseFilter.frequency.value = 1000;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(g, t);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-  noise.connect(noiseFilter);
-  noiseFilter.connect(noiseGain);
-  connectVoice(noiseGain);
-  noise.start(t);
-  noise.stop(t + 0.2);
-
-  const osc = ctx.createOscillator();
-  const oscGain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.value = 180;
-  oscGain.gain.setValueAtTime(g * 0.6, t);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-  osc.connect(oscGain);
-  connectVoice(oscGain);
-  osc.start(t);
-  osc.stop(t + 0.14);
-}
-
-function playHat(when, velocity, open) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const g = velGain(velocity, open ? 0.22 : 0.18);
-  const decay = open ? 0.35 : 0.06;
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuffer(ctx, open ? 0.4 : 0.1);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 7000;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + decay);
-  noise.connect(filter);
-  filter.connect(gain);
-  connectVoice(gain);
-  noise.start(t);
-  noise.stop(t + decay + 0.02);
-}
-
-export function playClosedHat(when, velocity = 0.8) {
-  playHat(when, velocity, false);
-}
-
-export function playOpenHat(when, velocity = 0.8) {
-  playHat(when, velocity, true);
-}
-
-/** Clap: staggered noise bursts. */
-export function playClap(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const g = velGain(velocity, 0.28);
-  const offsets = [0, 0.012, 0.024];
-
-  for (const off of offsets) {
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuffer(ctx, 0.15);
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 1500;
-    filter.Q.value = 0.8;
-    const gain = ctx.createGain();
-    const start = t + off;
-    gain.gain.setValueAtTime(g * (off === 0 ? 0.7 : 1), start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
-    noise.connect(filter);
-    filter.connect(gain);
-    connectVoice(gain);
-    noise.start(start);
-    noise.stop(start + 0.14);
-  }
-}
-
-function playTomAt(when, velocity, startHz, endHz) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(startHz, t);
-  osc.frequency.exponentialRampToValueAtTime(endHz, t + 0.12);
-  const g = velGain(velocity, 0.4);
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-  osc.connect(gain);
-  connectVoice(gain);
-  osc.start(t);
-  osc.stop(t + 0.32);
-}
-
-export function playTom(when, velocity = 0.8) {
-  playTomAt(when, velocity, 120, 70);
-}
-
-export function playHiTom(when, velocity = 0.8) {
-  playTomAt(when, velocity, 220, 140);
-}
-
-export function playMidTom(when, velocity = 0.8) {
-  playTomAt(when, velocity, 160, 95);
-}
-
-/** Rim click. */
-export function playRim(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'square';
-  osc.frequency.value = 800;
-  const g = velGain(velocity, 0.12);
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-  osc.connect(gain);
-  connectVoice(gain);
-  osc.start(t);
-  osc.stop(t + 0.05);
-}
-
-export function playCowbell(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const g = velGain(velocity, 0.2);
-  for (const freq of [560, 845]) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(g * 0.5, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    osc.connect(gain);
-    connectVoice(gain);
-    osc.start(t);
-    osc.stop(t + 0.2);
-  }
-}
-
-export function playShaker(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuffer(ctx, 0.12);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = 6000;
-  filter.Q.value = 1.2;
-  const gain = ctx.createGain();
-  const g = velGain(velocity, 0.16);
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-  noise.connect(filter);
-  filter.connect(gain);
-  connectVoice(gain);
-  noise.start(t);
-  noise.stop(t + 0.1);
-}
-
-export function playRide(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const g = velGain(velocity, 0.12);
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.value = 520;
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
-  osc.connect(gain);
-  connectVoice(gain);
-  osc.start(t);
-  osc.stop(t + 0.6);
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuffer(ctx, 0.4);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 8000;
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(g * 0.4, t);
-  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-  noise.connect(filter);
-  filter.connect(ng);
-  connectVoice(ng);
-  noise.start(t);
-  noise.stop(t + 0.42);
-}
-
-export function playCrash(when, velocity = 0.8) {
-  const ctx = getAudioContext();
-  const t = when ?? ctx.currentTime;
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuffer(ctx, 0.8);
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 4000;
-  const gain = ctx.createGain();
-  const g = velGain(velocity, 0.28);
-  gain.gain.setValueAtTime(g, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
-  noise.connect(filter);
-  filter.connect(gain);
-  connectVoice(gain);
-  noise.start(t);
-  noise.stop(t + 0.75);
-}
-
-export const PERCUSSION_PLAYERS = {
-  kick: playKick,
-  snare: playSnare,
-  'closed-hat': playClosedHat,
-  'open-hat': playOpenHat,
-  clap: playClap,
-  tom: playTom,
-  'hi-tom': playHiTom,
-  'mid-tom': playMidTom,
-  rim: playRim,
-  cowbell: playCowbell,
-  shaker: playShaker,
-  ride: playRide,
-  crash: playCrash,
-};
 
 /** —— pitched instruments —— */
 
@@ -325,7 +61,7 @@ function playOscTone({
   osc.stop(t + attack + decay + 0.05);
 }
 
-export function playGuitarTone(pitch, octave, when, velocity = 0.8) {
+function playGuitarTone(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -337,7 +73,7 @@ export function playGuitarTone(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playBassSub(pitch, octave, when, velocity = 0.8) {
+function playBassSub(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -350,7 +86,7 @@ export function playBassSub(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playBassGrowl(pitch, octave, when, velocity = 0.8) {
+function playBassGrowl(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   playOscTone({
@@ -365,7 +101,7 @@ export function playBassGrowl(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playBassPluck(pitch, octave, when, velocity = 0.8) {
+function playBassPluck(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -378,7 +114,7 @@ export function playBassPluck(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playKeysPluck(pitch, octave, when, velocity = 0.8) {
+function playKeysPluck(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -390,7 +126,7 @@ export function playKeysPluck(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playKeysPad(pitch, octave, when, velocity = 0.8) {
+function playKeysPad(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   const ctx = getAudioContext();
@@ -412,7 +148,7 @@ export function playKeysPad(pitch, octave, when, velocity = 0.8) {
   }
 }
 
-export function playKeysBell(pitch, octave, when, velocity = 0.8) {
+function playKeysBell(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   playOscTone({
@@ -435,7 +171,7 @@ export function playKeysBell(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playLeadSquare(pitch, octave, when, velocity = 0.8) {
+function playLeadSquare(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -448,7 +184,7 @@ export function playLeadSquare(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export function playLeadSaw(pitch, octave, when, velocity = 0.8) {
+function playLeadSaw(pitch, octave, when, velocity = 0.8) {
   playOscTone({
     when,
     freq: pitchToFreq(pitch, octave),
@@ -462,7 +198,7 @@ export function playLeadSaw(pitch, octave, when, velocity = 0.8) {
 }
 
 /** Acoustic-ish piano: layered harmonics, quick hammer, medium decay. */
-export function playPiano(pitch, octave, when, velocity = 0.8) {
+function playPiano(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   const ctx = getAudioContext();
@@ -489,7 +225,7 @@ export function playPiano(pitch, octave, when, velocity = 0.8) {
 }
 
 /** Steel drum / pan — metallic inharmonic partials, short. */
-export function playSteelDrum(pitch, octave, when, velocity = 0.8) {
+function playSteelDrum(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   const ctx = getAudioContext();
@@ -513,7 +249,7 @@ export function playSteelDrum(pitch, octave, when, velocity = 0.8) {
 }
 
 /** Soft string ensemble — slow attack, layered sines. */
-export function playStrings(pitch, octave, when, velocity = 0.8) {
+function playStrings(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   const ctx = getAudioContext();
@@ -540,7 +276,7 @@ export function playStrings(pitch, octave, when, velocity = 0.8) {
 }
 
 /** Solo violin-ish — bright saw + vibrato via LFO detune. */
-export function playViolin(pitch, octave, when, velocity = 0.8) {
+function playViolin(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   const ctx = getAudioContext();
@@ -573,7 +309,7 @@ export function playViolin(pitch, octave, when, velocity = 0.8) {
 }
 
 /** Fingered electric bass — short plucky triangle + sub. */
-export function playBassFinger(pitch, octave, when, velocity = 0.8) {
+function playBassFinger(pitch, octave, when, velocity = 0.8) {
   const freq = pitchToFreq(pitch, octave);
   if (!freq) return;
   playOscTone({
@@ -598,7 +334,7 @@ export function playBassFinger(pitch, octave, when, velocity = 0.8) {
   });
 }
 
-export const PITCHED_PLAYERS = {
+const PITCHED_PLAYERS = {
   guitar: playGuitarTone,
   piano: playPiano,
   'piano-synth': playPiano,
@@ -617,7 +353,7 @@ export const PITCHED_PLAYERS = {
 };
 
 /** Instruments that sustain while a key is held (all sampled sounds do). */
-export const SUSTAIN_INSTRUMENTS = new Set(
+const SUSTAIN_INSTRUMENTS = new Set(
   INSTRUMENTS.filter((i) => i.sustain).map((i) => i.id),
 );
 
@@ -824,12 +560,6 @@ export function stopPitchedSustain(key, releaseSec = 0.08) {
       } catch { /* ignore */ }
     }
   }, Math.round(rel * 1000) + 20);
-}
-
-export function stopAllPitchedSustain() {
-  releaseStepGates();
-  for (const key of [...sampleSustains.keys()]) stopPitchedSustain(key);
-  for (const key of [...activeSustains.keys()]) stopPitchedSustain(key);
 }
 
 /**

@@ -103,7 +103,7 @@ export function getFxChain() {
 }
 
 /** Read-only peek — null until first gesture (chain not built). */
-export function peekFxChain() {
+function peekFxChain() {
   return chain && chain.ctx === peekAudioContext() ? chain : null;
 }
 

@@ -20,9 +20,7 @@ import {
 import { instrumentLabel, drumVoiceLabel } from '../audio/instruments.js';
 import { ensureAudio } from '../audio/context.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-}[c]));
+import { esc } from './esc.js';
 
 let active = null;
 let statusUnsub = null;
@@ -301,6 +299,3 @@ export function openKitBrowser({
   });
 }
 
-export function closeSoundBrowser() {
-  closeBrowser();
-}

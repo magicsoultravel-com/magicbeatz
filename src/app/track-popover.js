@@ -21,9 +21,7 @@ import {
 import { PITCH_ORDER } from '../midi/notes.js';
 import { switchChannelType } from '../sequencer/pattern.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-}[c]));
+import { esc } from './esc.js';
 
 const TYPE_LABELS = { percussion: 'drum', note: 'instrument', chord: 'chord' };
 const SOURCE_LABELS = {
@@ -596,6 +594,3 @@ export function closeTrackPopover({ restoreFocus = false, notify = true } = {}) 
   }
 }
 
-export function isTrackPopoverOpen() {
-  return !!active;
-}

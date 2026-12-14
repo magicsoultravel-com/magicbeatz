@@ -28,10 +28,6 @@ export function pitchToMidi(pitch, octave) {
   return (octave + 1) * 12 + idx;
 }
 
-export function isBlackPitch(pitch) {
-  return String(pitch).includes('#');
-}
-
 /** Computer keyboard → semitone offset from visible C (baseOct). A always = C on screen. */
 export const PC_NOTE_OFFSETS = {
   KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4,

@@ -10,7 +10,7 @@ import {
   serializeProject,
 } from '../sequencer/project.js';
 
-export const MBZ_KEY = 'magicbeatz-v1';
+const MBZ_KEY = 'magicbeatz-v1';
 export const MBZ_PADMAP_KEY = 'magicbeatz-padmap-v1';
 const LEGACY_KEY = 'guitarsuite-magicbeatz';
 

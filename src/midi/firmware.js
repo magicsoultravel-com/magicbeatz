@@ -5,13 +5,13 @@
  * Returns { version, manufacturer, raw } or null if not an inquiry reply.
  */
 
-export const FW_INQUIRY = [0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7];
-export const FW_TIMEOUT_MS = 1500;
+const FW_INQUIRY = [0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7];
+const FW_TIMEOUT_MS = 1500;
 
 export function isMidiSupported() {
   return typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function';
 }
-export function parseInquiryReply(data) {
+function parseInquiryReply(data) {
   const bytes = Array.from(data || []);
   if (bytes.length < 10) return null;
   if (bytes[0] !== 0xf0 || bytes[1] !== 0x7e) return null;

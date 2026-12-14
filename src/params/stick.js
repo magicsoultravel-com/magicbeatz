@@ -5,8 +5,8 @@
  * sliders drive the same targets, and Y-CC learn rebinds to any CC.
  */
 
-export const STICKMAP_KEY = 'magicbeatz-stickmap-v1';
-export const STICKMAP_SCHEMA = 1;
+const STICKMAP_KEY = 'magicbeatz-stickmap-v1';
+const STICKMAP_SCHEMA = 1;
 
 /** X targets: bipolar -1..+1 (center 0). */
 export const STICK_X_OPTIONS = [
@@ -35,9 +35,7 @@ export const STICK_X_SOURCES = [
 ];
 
 export const BEND_RANGE_CENTS = 200; // ±2 semitones, the MPK mini classic
-export const VIBRATO_MAX_CENTS = 45;
-
-export function defaultStickMap() {
+function defaultStickMap() {
   return {
     xTarget: 'bend',
     yTarget: 'vibrato',

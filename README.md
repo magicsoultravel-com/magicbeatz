@@ -44,7 +44,7 @@ modules, so any static server works too.
 - `tests/metronome.test.mjs` → beat/lamp mapping, count-in plan and pref normalization
 - `tests/staff-view.test.mjs` → staff grouping/merging, pitch placement and ledger lines
 - `tests/numpad-pads.test.mjs` → numpad → pad shortcut mapping (physical codes, non-pad keys ignored)
-- `assets/` → notes/chords/scales/chords-theory JSON
+- `assets/` → chords/scales/chords-theory JSON
 
 ## Sounds
 

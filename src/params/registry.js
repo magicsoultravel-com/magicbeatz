@@ -34,9 +34,7 @@ export function registerParam(desc) {
   return desc.id;
 }
 
-export function unregisterParam(id) { defs.delete(id); }
 export function getParam(id) { return defs.get(id) || null; }
-export function listParams() { return [...defs.values()]; }
 
 export function listParamsByGroup() {
   const out = {};

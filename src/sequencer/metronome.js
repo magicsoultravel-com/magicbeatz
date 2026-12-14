@@ -16,7 +16,7 @@ export const METRONOME_PREFS_KEY = 'magicbeatz-metronome-v1';
 export const COUNT_IN_BARS = 1;
 
 /** Click audible by default; the transport mute button turns it off. */
-export const DEFAULT_METRONOME_PREFS = Object.freeze({ enabled: true });
+const DEFAULT_METRONOME_PREFS = Object.freeze({ enabled: true });
 
 /** Normalize a stored pref object (anything unusable falls back to audible). */
 export function normalizeMetronomePrefs(raw) {

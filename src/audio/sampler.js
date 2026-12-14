@@ -56,7 +56,7 @@ export function onSamplerStatus(fn) {
   return () => statusListeners.delete(fn);
 }
 
-export function samplerStatus() { return status; }
+function samplerStatus() { return status; }
 
 /** Rich status for the browser/buttons: { state, loaded, total }. */
 export function sampleStatus(id) {
@@ -171,10 +171,6 @@ export function ensureSample(rawId) {
 
 export function ensureDrumKit(kitId) {
   return ensureSample(drumSampleId(kitId));
-}
-
-export function isSampleReady(rawId) {
-  return instances.has(canonicalId(rawId));
 }
 
 /** Preload the selected default instrument — call only from a user gesture. */
@@ -332,7 +328,3 @@ export function stopSampleSustain(stopFn) {
   } catch { /* ignore */ }
 }
 
-/** Debug helper for the browser/status UI. */
-export function loadedSampleIds() {
-  return [...instances.keys()];
-}

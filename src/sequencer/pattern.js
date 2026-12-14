@@ -1,24 +1,23 @@
 /** Pattern / channel model helpers for magicBeatz. */
 import { instrumentOptions as registryOptions, DEFAULT_DRUM_KIT_ID } from '../audio/instruments.js';
 
-export const STORAGE_KEY = 'guitarsuite-magicbeatz';
 export const STEPS_PER_BEAT = 4;
-export const MAX_BARS = 4;
+const MAX_BARS = 4;
 export const DEFAULT_VELOCITY = 0.8;
-export const DEFAULT_GAIN = 0.8;
+const DEFAULT_GAIN = 0.8;
 
-export const CHANNEL_TYPES = ['percussion', 'note', 'chord'];
+const CHANNEL_TYPES = ['percussion', 'note', 'chord'];
 
-export const INSTRUMENT_OPTIONS = registryOptions();
+const INSTRUMENT_OPTIONS = registryOptions();
 
 let idCounter = 0;
 
-export function nextId(prefix = 'id') {
+function nextId(prefix = 'id') {
   idCounter += 1;
   return `${prefix}-${Date.now().toString(36)}-${idCounter}`;
 }
 
-export function nextChannelId() {
+function nextChannelId() {
   return nextId('ch');
 }
 
@@ -96,7 +95,7 @@ export function switchChannelType(channel, nextType) {
 }
 
 /** Eight-track starter layout used by new patterns and fresh projects. */
-export function createTemplateChannels(len = 16) {
+function createTemplateChannels(len = 16) {
   const steps = () => Array.from({ length: Math.max(1, len) }, () => null);
   return [
     createChannel({
@@ -212,18 +211,6 @@ export function createEmptyPattern(partial = {}) {
   };
 }
 
-/** @deprecated use createEmptyPattern / project presets */
-export function createDefaultPattern() {
-  const p = createEmptyPattern({ name: 'Pattern 1' });
-  return {
-    bpm: 120,
-    timeSignature: [4, 4],
-    bars: p.bars,
-    swing: 0,
-    channels: p.channels,
-  };
-}
-
 export function clampBpm(val) {
   return Math.min(250, Math.max(30, Number(val) || 120));
 }
@@ -306,28 +293,3 @@ export function parsePattern(raw) {
   };
 }
 
-export function loadPattern() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultPattern();
-    const parsed = parsePattern(JSON.parse(raw));
-    return parsed || createDefaultPattern();
-  } catch {
-    return createDefaultPattern();
-  }
-}
-
-export function savePattern(pattern) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      version: 1,
-      bpm: pattern.bpm,
-      timeSignature: pattern.timeSignature,
-      bars: pattern.bars,
-      swing: pattern.swing,
-      channels: pattern.channels.map(serializeChannel),
-    }));
-  } catch {
-    /* ignore */
-  }
-}

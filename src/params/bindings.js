@@ -4,13 +4,13 @@
  */
 import { DEFAULT_KNOB_CC } from '../state/settings.js';
 
-export const KNOBMAP_KEY = 'magicbeatz-knobmap-v1';
-export const KNOBMAP_SCHEMA = 1;
+const KNOBMAP_KEY = 'magicbeatz-knobmap-v1';
+const KNOBMAP_SCHEMA = 1;
 
-export const KNOB_IDS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'];
+const KNOB_IDS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'];
 
 /** Factory default: K1 swing, K2 bpm, K3+ first 6 channel gains. */
-export function defaultKnobMap() {
+function defaultKnobMap() {
   const knobs = KNOB_IDS.map((id, i) => ({
     id,
     cc: DEFAULT_KNOB_CC[i] ?? 70 + i,

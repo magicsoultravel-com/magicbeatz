@@ -18,8 +18,6 @@ export {
   DEFAULT_DRUM_KIT_ID,
 } from './catalog.js';
 
-export const INSTRUMENT_CATEGORIES = categoriesForKind('pitched');
-
 export const INSTRUMENTS = SOUNDS
   .filter((s) => s.kind === 'pitched')
   .map((s) => ({
@@ -43,10 +41,6 @@ export function resolveInstrument(id) {
   return (entry && BY_ID.get(entry.id)) || DEFAULT_INSTRUMENT;
 }
 
-export function instrumentSupportsSustain(id) {
-  return resolveInstrument(id)?.sustain !== false;
-}
-
 export function instrumentLabel(id) {
   return resolveInstrument(id)?.label || String(id || '');
 }
@@ -62,11 +56,7 @@ export function instrumentOptionsForType(type) {
   return instrumentOptions().filter((o) => o.banks.includes(bank));
 }
 
-export function categoryDefault(category) {
-  return INSTRUMENTS.find((i) => i.category === category) || DEFAULT_INSTRUMENT;
-}
-
-export function resolveDrum(id) {
+function resolveDrum(id) {
   return resolveSoundOr('drum', id);
 }
 

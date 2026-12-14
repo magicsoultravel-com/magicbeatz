@@ -30,19 +30,19 @@ export function normalizeGridViewPrefs(raw) {
 /** Lines in one staff; two diatonic steps (line → space → line) per gap. */
 export const STAFF_LINE_COUNT = 5;
 /** Pixels between adjacent staff lines. */
-export const STAFF_LINE_GAP = 10;
+const STAFF_LINE_GAP = 10;
 /** Pixels per diatonic step (line → space). */
-export const STAFF_DIATONIC_PX = STAFF_LINE_GAP / 2;
+const STAFF_DIATONIC_PX = STAFF_LINE_GAP / 2;
 /** Breathing room above the highest / below the lowest ink. */
-export const STAFF_PAD_Y = 12;
+const STAFF_PAD_Y = 12;
 /** One step column: 22px cell + 4px gap, matching .mbz-ch-row. */
-export const STAFF_COL_W = 22;
-export const STAFF_COL_GAP = 4;
+const STAFF_COL_W = 22;
+const STAFF_COL_GAP = 4;
 export const STAFF_COL_PITCH = STAFF_COL_W + STAFF_COL_GAP;
 /** Percussion rows are a single line, like a neutral drum staff. */
-export const STAFF_PERC_ROW_H = 38;
+const STAFF_PERC_ROW_H = 38;
 /** Shortest pitched staff (five lines + padding). */
-export const STAFF_MIN_ROW_H = 52;
+const STAFF_MIN_ROW_H = 52;
 
 const LETTER_STEP = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
 

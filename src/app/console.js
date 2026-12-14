@@ -77,6 +77,7 @@ import {
 } from '../audio/sampler.js';
 import { openSoundBrowser, openKitBrowser } from './sound-browser.js';
 import { openTrackPopover, refreshTrackPopover, closeTrackPopover } from './track-popover.js';
+import { esc } from './esc.js';
 import {
   ARP_GATE, REPEAT_GATE, buildArpSequence, createPerformClock,
   normalizePerformPrefs, performStatusLabel, rateSeconds,
@@ -89,14 +90,13 @@ function mbzAsset(path) {
 }
 
 /** Loaded theory data (wired into every playChannelHit — fixes silent chords). */
-const theory = { chordsJson: {}, notesJson: {}, scalesJson: {}, chordsTheory: {} };
+const theory = { chordsJson: {}, scalesJson: {}, chordsTheory: {} };
 function chordCtx() {
   return { ...theory, hub: { getRoot: () => 'C' } };
 }
 
 const PITCH_LABELS = PITCH_ORDER;
 function pitchOct(midi) { return pitchOctFromMidi(midi); }
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- state ----------
 const { project: initialProject, imported } = loadMbzProject();
@@ -304,14 +304,13 @@ function pushMidiLog(text) {
 }
 
 async function proveAssets() {
-  const targets = ['notes.json', 'chords.json', 'scales-theory.json', 'chords-theory.json'];
+  const targets = ['chords.json', 'scales-theory.json', 'chords-theory.json'];
   let ok = 0;
   for (const t of targets) {
     try {
       const res = await fetch(mbzAsset(t));
       if (!res.ok) throw new Error(String(res.status));
       const json = await res.json();
-      if (t === 'notes.json') theory.notesJson = json;
       if (t === 'chords.json') theory.chordsJson = json;
       if (t === 'scales-theory.json') theory.scalesJson = json;
       if (t === 'chords-theory.json') theory.chordsTheory = json;

@@ -5,8 +5,6 @@
  * Reverse:  param value -> norm (for UI arcs / pickup comparison).
  */
 
-export const CURVES = ['linear', 'exp', 'step'];
-
 export function applyCurve(norm, curve = 'linear') {
   const n = Math.min(1, Math.max(0, Number(norm) || 0));
   if (curve === 'exp') return n * n; // perceptual-ish (volume, filter feel)
@@ -14,14 +12,14 @@ export function applyCurve(norm, curve = 'linear') {
   return n;
 }
 
-export function invertCurve(shaped, curve = 'linear') {
+function invertCurve(shaped, curve = 'linear') {
   const s = Math.min(1, Math.max(0, Number(shaped) || 0));
   if (curve === 'exp') return Math.sqrt(s);
   return s; // linear + step are not cleanly invertible; best-effort
 }
 
 /** Apply binding min/max window (both 0..1) after curve. */
-export function applyWindow(shaped, min = 0, max = 1) {
+function applyWindow(shaped, min = 0, max = 1) {
   const lo = Math.min(1, Math.max(0, Number(min) ?? 0));
   const hi = Math.min(1, Math.max(0, Number(max) ?? 1));
   const a = Math.min(lo, hi);
@@ -29,7 +27,7 @@ export function applyWindow(shaped, min = 0, max = 1) {
   return a + shaped * (b - a);
 }
 
-export function invertWindow(ranged, min = 0, max = 1) {
+function invertWindow(ranged, min = 0, max = 1) {
   const lo = Math.min(1, Math.max(0, Number(min) ?? 0));
   const hi = Math.min(1, Math.max(0, Number(max) ?? 1));
   const a = Math.min(lo, hi);

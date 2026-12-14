@@ -4,8 +4,6 @@
  * to relative in the Akai editor. One module owns that decision.
  */
 
-export const KNOB_MODES = ['absolute', 'pickup', 'relative'];
-
 const PICKUP_WINDOW = 0.08;
 const recent = new Map(); // knobId -> last few raw values for auto-hint
 

@@ -14,7 +14,6 @@
  * dropped.
  */
 import {
-  STORAGE_KEY,
   clampBpm,
   clamp01,
   beatsFromTimeSignature,
@@ -42,7 +41,7 @@ export const ARRANGER_LANES = 8;
 const ARRANGER_LANE_IDS = Array.from({ length: ARRANGER_LANES }, (_, i) => `lane-${i + 1}`);
 
 /** Build the eight independent whole-Grid layer records. */
-export function createArrangerLanes() {
+function createArrangerLanes() {
   return ARRANGER_LANE_IDS.map((id) => ({
     id,
     arrangement: [],
@@ -62,13 +61,13 @@ function slotInt(value, fallback = 0) {
 }
 
 /** Start bar of a clip, accepting legacy bar positions. */
-export function clipStartSlot(clip) {
+function clipStartSlot(clip) {
   if (clip?.startSlot != null) return slotInt(clip.startSlot);
   return slotInt(clip?.startBar);
 }
 
 /** Length in bars of a clip, accepting legacy bar lengths. */
-export function clipLengthSlot(clip) {
+function clipLengthSlot(clip) {
   if (clip?.lengthSlot != null) return Math.min(MAX_ARRANGE_BARS, Math.max(1, slotInt(clip.lengthSlot, 1)));
   return Math.min(MAX_ARRANGE_BARS, Math.max(1, slotInt(clip?.lengthBars, 1)));
 }
@@ -84,7 +83,7 @@ export function createArrangementClip(partial = {}) {
 }
 
 /** Total arrangement length in bars. */
-export function arrangementLengthSlots(arrangement) {
+function arrangementLengthSlots(arrangement) {
   if (!arrangement?.length) return 0;
   return arrangement.reduce(
     (max, clip) => Math.max(max, clipStartSlot(clip) + clipLengthSlot(clip)),
@@ -93,7 +92,7 @@ export function arrangementLengthSlots(arrangement) {
 }
 
 /** Longest end bar across all Arranger lanes. */
-export function arrangerLengthSlots(arranger) {
+function arrangerLengthSlots(arranger) {
   const lanes = Array.isArray(arranger?.lanes) ? arranger.lanes : [];
   return lanes.reduce(
     (max, lane) => Math.max(max, arrangementLengthSlots(lane?.arrangement)),
@@ -155,7 +154,7 @@ export function arrangementToSlots(arrangement, length) {
 }
 
 /** Merge contiguous identical pattern ids into arrangement clips. */
-export function slotsToArrangement(slots) {
+function slotsToArrangement(slots) {
   const clips = [];
   let i = 0;
   while (i < slots.length) {
@@ -183,7 +182,7 @@ export function slotsToArrangement(slots) {
  * so no bar that had music is lost when 2/4-slots-per-bar projects migrate to
  * the v6 one-slot-per-bar timeline.
  */
-export function legacyClipsToBarSlots(clips, div = 4) {
+function legacyClipsToBarSlots(clips, div = 4) {
   const d = legacyArrangeDiv(div);
   const source = Array.isArray(clips) ? clips : [];
   const sub = Array.from({ length: MAX_ARRANGE_BARS * d }, () => '');
@@ -245,7 +244,7 @@ export function arrangerSlotsToLanes(lanes) {
 }
 
 /** Parse stored layer records, preserving lane ids and dropping stale clips. */
-export function normalizeArrangerLanes(raw, patterns = []) {
+function normalizeArrangerLanes(raw, patterns = []) {
   const source = Array.isArray(raw?.lanes) ? raw.lanes : [];
   return {
     lanes: Array.from({ length: ARRANGER_LANES }, (_, index) => {
@@ -327,14 +326,6 @@ export function resolveArrangerStep(project, globalStep, totalBarsOverride) {
   });
 }
 
-export function setStepOn(channel, index, on, velocity = DEFAULT_VELOCITY) {
-  if (!channel.steps[index] && index < channel.steps.length) {
-    /* ok */
-  }
-  if (index < 0 || index >= channel.steps.length) return;
-  channel.steps[index] = on ? createStep(velocity) : null;
-}
-
 function paintSteps(channel, indices, velocity = DEFAULT_VELOCITY) {
   for (const i of indices) {
     if (i >= 0 && i < channel.steps.length) channel.steps[i] = createStep(velocity);
@@ -342,7 +333,7 @@ function paintSteps(channel, indices, velocity = DEFAULT_VELOCITY) {
 }
 
 /** Built-in preset patterns for new projects. */
-export function buildPresetPatterns(timeSignature = [4, 4]) {
+function buildPresetPatterns(timeSignature = [4, 4]) {
   const beats = beatsFromTimeSignature(timeSignature);
 
   function drumPattern(name, { kick = [], snare = [], hat = [], openHat = [] }, bars = 1) {
@@ -503,7 +494,7 @@ export function serializeProject(project) {
   };
 }
 
-export function migrateV1ToProject(raw) {
+function migrateV1ToProject(raw) {
   const legacy = parsePattern(raw);
   if (!legacy) return createDefaultProject();
   const pattern = parsePatternChannels({
@@ -629,24 +620,6 @@ export function parseProject(raw) {
     arrangeLoop: raw.arrangeLoop !== false,
     playMode: raw.playMode === 'song' ? 'song' : 'pattern',
   };
-}
-
-export function loadProject() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultProject();
-    return parseProject(JSON.parse(raw));
-  } catch {
-    return createDefaultProject();
-  }
-}
-
-export function saveProject(project) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeProject(project)));
-  } catch {
-    /* ignore */
-  }
 }
 
 export function duplicatePattern(pattern, name) {

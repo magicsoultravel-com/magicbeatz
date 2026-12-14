@@ -18,7 +18,7 @@ import {
 } from '../audio/catalog.js';
 
 export const PAD_ORDER = [5, 6, 7, 8, 1, 2, 3, 4]; // display order: top row then bottom
-export const PAD_SCHEMA = 3;
+const PAD_SCHEMA = 3;
 export const DEFAULT_PAD_CHANNEL = 9; // Ch 10 zero-based
 export const DEFAULT_KEYS_CHANNEL = 0; // Ch 1 zero-based
 
@@ -64,7 +64,7 @@ function withDefaults(entry) {
   };
 }
 
-export function defaultPadMap() {
+function defaultPadMap() {
   const map = {
     A: {},
     B: {},
@@ -80,7 +80,7 @@ export function defaultPadMap() {
 }
 
 /** Explicit migration (v1/v2 -> v3): stamp channel, kit banks and aliases. */
-export function migratePadMap(raw) {
+function migratePadMap(raw) {
   const map = {
     A: {},
     B: {},
@@ -181,6 +181,6 @@ export function applyCurve(velocity, curve) {
 }
 
 /** CC-learn pending slot: { kind: 'knob', index } or { kind:'pad', bank, pad } or null. */
-export let learnSlot = null;
+let learnSlot = null;
 export function setLearnSlot(slot) { learnSlot = slot; }
 export function getLearnSlot() { return learnSlot; }

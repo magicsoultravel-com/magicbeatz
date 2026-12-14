@@ -9,7 +9,7 @@
 import { getAudioContext } from '../audio/context.js';
 
 /** Tempo-synced rates, expressed as quarter notes per step. */
-export const PERFORM_RATES = [
+const PERFORM_RATES = [
   { id: '1/4', quarters: 1 },
   { id: '1/8', quarters: 0.5 },
   { id: '1/8T', quarters: 1 / 3 },
@@ -18,14 +18,14 @@ export const PERFORM_RATES = [
   { id: '1/32', quarters: 0.125 },
 ];
 
-export const DEFAULT_PERFORM_RATE = '1/16';
+const DEFAULT_PERFORM_RATE = '1/16';
 const RATE_IDS = new Set(PERFORM_RATES.map((rate) => rate.id));
 
 export function normalizeRateId(id) {
   return RATE_IDS.has(id) ? id : DEFAULT_PERFORM_RATE;
 }
 
-export function rateQuarters(rateId) {
+function rateQuarters(rateId) {
   const rate = PERFORM_RATES.find((r) => r.id === rateId)
     || PERFORM_RATES.find((r) => r.id === DEFAULT_PERFORM_RATE);
   return rate.quarters;
@@ -38,8 +38,8 @@ export function rateSeconds(rateId, bpm) {
   return (60 / safe) * rateQuarters(rateId);
 }
 
-export const ARP_MODES = ['up', 'down', 'updown', 'random'];
-export const DEFAULT_ARP_MODE = 'up';
+const ARP_MODES = ['up', 'down', 'updown', 'random'];
+const DEFAULT_ARP_MODE = 'up';
 
 /** Readable labels for the UI (the stored ids stay compact). */
 const ARP_MODE_LABELS = { up: 'up', down: 'down', updown: 'up/down', random: 'random' };

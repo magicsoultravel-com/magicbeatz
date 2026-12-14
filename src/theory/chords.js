@@ -26,7 +26,7 @@ const FALLBACK_INTERVALS = {
 };
 
 /** Spread pitch classes across registers so chords don't stack on one octave. */
-export function spreadChordPitches(notes) {
+function spreadChordPitches(notes) {
   const unique = [...new Set((notes || []).map(normalizePitch).filter(Boolean))];
   return unique.map((pitch, i) => ({
     pitch,
@@ -41,7 +41,7 @@ function theorySuffix(short) {
 }
 
 /** Intervals for a named chord: theory-data match first, common-suffix fallback. */
-export function intervalsForChordName(name, chordsTheory = {}) {
+function intervalsForChordName(name, chordsTheory = {}) {
   const root = normalizePitch(getRoot(String(name || 'C')));
   const rest = String(name || '').slice(getRoot(String(name || 'C')).length);
   for (const data of Object.values(chordsTheory || {})) {

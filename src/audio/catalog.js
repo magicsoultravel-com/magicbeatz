@@ -7,11 +7,10 @@
  */
 import catalogData from '../data/instruments.js';
 
-export const SOUND_SCHEMA_VERSION = catalogData.schemaVersion || 1;
-export const SOUND_CATEGORIES = catalogData.categories || [];
+const SOUND_CATEGORIES = catalogData.categories || [];
 export const DEFAULT_INSTRUMENT_ID = catalogData.defaultInstrumentId || 'grand';
 export const DEFAULT_DRUM_KIT_ID = catalogData.defaultDrumKitId || 'studio';
-export const DEFAULT_KIT_BANKS = { ...(catalogData.defaultKitBanks || { A: 'studio', B: '808' }) };
+const DEFAULT_KIT_BANKS = { ...(catalogData.defaultKitBanks || { A: 'studio', B: '808' }) };
 
 /** Drum voices are logical pads; each kit supplies its own sample names. */
 const DRUM_SOUNDS = (catalogData.drumVoices || []).map((v) => ({
@@ -56,11 +55,6 @@ export function soundsForTarget(target) {
   return SOUNDS.filter((s) => Array.isArray(s.targets) && s.targets.includes(target));
 }
 
-/** Sounds of a kind. */
-export function soundsOfKind(kind) {
-  return SOUNDS.filter((s) => s.kind === kind);
-}
-
 /** Categories that contain at least one sound of the given kind. */
 export function categoriesForKind(kind) {
   const used = new Set(SOUNDS.filter((s) => s.kind === kind).map((s) => s.category));
@@ -68,13 +62,9 @@ export function categoriesForKind(kind) {
   return ordered.filter((c, i) => used.has(c) && ordered.indexOf(c) === i);
 }
 
-export function isSampleSound(s) {
-  return !!s?.sample || s?.engine === 'sample';
-}
-
 // ---------- drum kits ----------
 
-export const KITS = catalogData.kits || [];
+const KITS = catalogData.kits || [];
 const KITS_BY_ID = new Map(KITS.map((k) => [k.id, k]));
 
 /** Resolve a kit by id, or null. */
