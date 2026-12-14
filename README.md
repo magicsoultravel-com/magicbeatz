@@ -22,7 +22,19 @@ modules, so any static server works too.
 ## Map
 
 - `src/main.js` → thin boot
-- `src/app/console.js` → composition root (transport + pads + keys + grid + MIDI)
+- `src/app/console.js` → composition root: shared state wiring, factory instantiation, transport-bar + keyboard/boot glue (~500 lines)
+- `src/app/state.js` → singleton `S` (all shared mutable console state) · `src/app/dom.js` → DOM refs · `src/app/prefs.js` → localStorage prefs · `src/app/assets.js` + `esc.js` → theory-data fetch / HTML escaping
+- `src/app/project-core.js` → active-pattern/bpm/beats accessors, arranger-lane projection, persist
+- `src/app/project-files.js` → project export/import
+- `src/app/playback.js` → step transport, playheads, song-step, capture/take commit
+- `src/app/session.js` → clip launcher + Arranger timeline painting, live/song mode
+- `src/app/grid.js` → step grid + staff view + cell drag · `src/app/step-editor.js` → step inspector + track CRUD
+- `src/app/pads.js` → pad grid + bank kits · `src/app/pad-editors.js` → per-pad editor cards
+- `src/app/perform-ui.js` → note repeat / arpeggiator + mini keyboard
+- `src/app/knobs.js` → knob strip, assign popover, dial drag/wheel/keys
+- `src/app/stick-fx.js` → joystick engine (assignable X/Y) + FX strip sliders
+- `src/app/midi-in.js` → hardware MIDI routing (learn, pads, keys, knobs, stick)
+- `src/app/metronome-ui.js` → beat lights, click voice, count-in, grid/staff toggle
 - `src/app/sound-browser.js` → searchable instrument / drum voice / kit modal
 - `src/app/track-popover.js` → anchored track inspector (sound · voice · mix · actions)
 - `src/sequencer/` → pattern/project/transport (vendored engine)
