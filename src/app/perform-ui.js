@@ -303,5 +303,5 @@ function renderKeyboard() {
   }
 }
 
-  return { auditionKey, refreshPerformClock, stopPerform, syncPerformControls, setPerformMode, releaseKey, renderKeyboard, performStep };
+  return { auditionKey, refreshPerformClock, stopPerform, syncPerformControls, setPerformMode, releaseKey, renderKeyboard, performStep, clearKeyHighlight };
 }

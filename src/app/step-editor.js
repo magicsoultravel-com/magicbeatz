@@ -499,9 +499,6 @@ function updateVelocityUi() {
   velVal.textContent = `${Math.round(step.velocity * 100)}%`;
 }
 
-// ---------- session: clip launcher + arrangement timeline ----------
-
-/** Whether a clip is sounding in the current transport context. */
   trackAddBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!trackAddMenu) return;
@@ -513,5 +510,5 @@ function updateVelocityUi() {
       if (trackAddMenu) trackAddMenu.hidden = true;
     });
   });
-  return { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack };
+  return { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack, uniqueTrackName };
 }

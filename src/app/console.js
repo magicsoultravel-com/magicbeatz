@@ -92,22 +92,22 @@ function clipColor(i) { return CLIP_COLORS[i % CLIP_COLORS.length]; }
 
 // ---------- note repeat + arpeggiator ----------
 const { renderKnobs, renderKnobPopoverValues, syncParamRegistry, paintKnobArc, applyKnobDrag } =
-  createKnobsUi({ activePattern, syncControlsFromProject, syncFxStrip, persist, renderGrid });
-const { renderPadEditors } = createPadEditors({ renderPads: () => renderPads(), padLabel, pitchOct, PITCH_LABELS });
+  createKnobsUi({ activePattern, syncControlsFromProject: (...x) => syncControlsFromProject(...x), syncFxStrip: (...x) => syncFxStrip(...x), persist, renderGrid: (...x) => renderGrid(...x) });
+const { renderPadEditors } = createPadEditors({ renderPads: () => renderPads(), padLabel: (...x) => padLabel(...x), pitchOct, PITCH_LABELS });
 
-const metroUi = createMetronomeUi({ getBpm, renderGrid, updateVelocityUi });
+const metroUi = createMetronomeUi({ getBpm, renderGrid: (...x) => renderGrid(...x), updateVelocityUi: (...x) => updateVelocityUi(...x) });
 const { renderMetronome, renderGridViewButton, scheduleMetronomeBeat, fireMetronomeClick, clearMetronomeLights, silencePendingClicks, startCountIn, cancelCountIn } = metroUi;
 const playback = createPlayback({ fireMetronomeClick: (...x) => metroUi.fireMetronomeClick(...x), scheduleMetronomeBeat: (...x) => metroUi.scheduleMetronomeBeat(...x), startCountIn: () => metroUi.startCountIn(), cancelCountIn: () => metroUi.cancelCountIn(), clearMetronomeLights: () => metroUi.clearMetronomeLights(), setPlaying, setActivePattern: (...x) => setActivePattern(...x), renderSession: () => renderSession(), onTransportStopped: () => onTransportStopped(), renderGrid: () => renderGrid(), updateVelocityUi: () => updateVelocityUi(), setGridNotice: (...x) => setGridNotice(...x), uniqueTrackName: (...x) => uniqueTrackName(...x) });
 const { transport, clearPlayheads, beginTake, endTake, updateUndoButton, startPlayback } = playback;
-const projectFiles = createProjectFiles({ transport, onTransportStopped, cancelCountIn, setPlaying, updateUndoButton, setGridNotice, refreshPatternViews });
+const projectFiles = createProjectFiles({ transport, onTransportStopped: (...x) => onTransportStopped(...x), cancelCountIn, setPlaying, updateUndoButton, setGridNotice: (...x) => setGridNotice(...x), refreshPatternViews: (...x) => refreshPatternViews(...x) });
 
-const { syncStickUI, setStickX, setStickY, paintStick, syncFxStrip } = createStickFx({ syncControlsFromProject, paintKnobArc, renderKnobs, renderKnobPopoverValues });
-const { auditionKey, refreshPerformClock, stopPerform, syncPerformControls, setPerformMode, releaseKey, renderKeyboard } = createPerformUi({});
-const { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform } = createPads({ queuePattern, renderPadEditors, renderGrid, refreshPerformClock });
-createMidiIn({ queuePattern, auditionPad, auditionKey, flashPad, releaseKey, releasePadPerform, renderPads, renderPadEditors, renderKnobs, syncStickUI, paintStick, setStickX, setStickY, syncControlsFromProject, syncFxStrip, paintKnobArc, renderKnobPopoverValues });
-const { findChannel, trackName, setGridNotice, syncTrackRow, renderGrid } = createGrid({ renderGridViewButton, renderStepEditor: () => renderStepEditor(), openTrackEditor: (...args) => openTrackEditor(...args), updateVelocityUi });
-const { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack } = createStepEditor({ findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews, syncParamRegistry, renderKnobs, paintKnobArc });
-const { setActivePattern, queuePattern, renderSession, onTransportStopped, setPlayMode, refreshPatternViews } = createSession({ transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject, renderGrid, renderPads, updateVelocityUi, syncParamRegistry, renderKnobs });
+const { syncStickUI, setStickX, setStickY, paintStick, syncFxStrip } = createStickFx({ syncControlsFromProject: (...x) => syncControlsFromProject(...x), paintKnobArc, renderKnobs, renderKnobPopoverValues });
+const { auditionKey, refreshPerformClock, stopPerform, syncPerformControls, setPerformMode, releaseKey, renderKeyboard, clearKeyHighlight } = createPerformUi({});
+const { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform, flashPad } = createPads({ queuePattern: (...x) => queuePattern(...x), renderPadEditors, renderGrid: (...x) => renderGrid(...x), refreshPerformClock });
+createMidiIn({ queuePattern: (...x) => queuePattern(...x), auditionPad, auditionKey, flashPad, releaseKey, releasePadPerform, renderPads, renderPadEditors, renderKnobs, syncStickUI, paintStick, setStickX, setStickY, syncControlsFromProject: (...x) => syncControlsFromProject(...x), syncFxStrip, paintKnobArc, renderKnobPopoverValues });
+const { findChannel, trackName, setGridNotice, syncTrackRow, renderGrid } = createGrid({ renderGridViewButton, renderStepEditor: () => renderStepEditor(), openTrackEditor: (...args) => openTrackEditor(...args), updateVelocityUi: (...x) => updateVelocityUi(...x) });
+const { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack, uniqueTrackName } = createStepEditor({ findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews: (...x) => refreshPatternViews(...x), syncParamRegistry, renderKnobs, paintKnobArc });
+const { setActivePattern, queuePattern, renderSession, onTransportStopped, setPlayMode, refreshPatternViews } = createSession({ transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject: (...x) => syncControlsFromProject(...x), renderGrid: (...x) => renderGrid(...x), renderPads: (...x) => renderPads(...x), updateVelocityUi: (...x) => updateVelocityUi(...x), syncParamRegistry, renderKnobs });
 
 
 
@@ -174,7 +174,7 @@ document.addEventListener('pointerdown', (e) => {
   if (trackAddMenu && !trackAddMenu.hidden && !e.target.closest?.('.mbz-track-add')) {
     trackAddMenu.hidden = true;
   }
-  if (!trackPopoverId) return;
+  if (!S.trackPopoverId) return;
   if (e.target.closest?.('.mbz-track-pop')) return;
   if (e.target.closest?.('.mbz-ch-name')) return; // the name button toggles itself
   if (e.target.closest?.('.mbz-browser') || document.body.classList.contains('mbz-browser-open')) return;
