@@ -4,24 +4,19 @@
  */
 import { getAudioContext, ensureAudio } from '../audio/context.js';
 import {
-  clampBpm, clamp01, beatsFromTimeSignature, totalSteps,
+  clamp01,
   stepsPerBar, createEmptyPattern,
   DEFAULT_VELOCITY, STEPS_PER_BEAT,
   createChannel, defaultInstrumentForType,
   resizePatternSteps, serializeChannel,
 } from '../sequencer/pattern.js';
 import {
-  getActivePattern, arrangementBars, resolveArrangerStep, duplicatePattern,
+  resolveArrangerStep, duplicatePattern,
   MAX_ARRANGE_BARS, normalizeArrangeBars,
   ARRANGER_LANES,
-  arrangerLanesToSlots, arrangerSlotsToLanes,
 } from '../sequencer/project.js';
 import { createStepTransport } from '../sequencer/transport.js';
-import { playMetronomeClick } from '../audio/metronome.js';
-import {
-  COUNT_IN_BARS,
-  beatInfoForStep, countInClickPlan, countInSeconds,
-} from '../sequencer/metronome.js';
+import { beatInfoForStep } from '../sequencer/metronome.js';
 import {
   STAFF_COL_PITCH,
   buildStaffGroups, layoutStaffGroup, staffRangeLabel,
@@ -40,10 +35,6 @@ import {
   setStickBendCents, setStickVibrato,
 } from '../audio/voices.js';
 import { chordEntriesFor, chordLabel, chordNameOptions } from '../theory/chords.js';
-import { saveMbzProject } from '../state/store.js';
-import {
-  parseProjectFile, projectFileName, stringifyProjectFile, summarizeProject,
-} from '../state/project-file.js';
 import {
   savePadMap, applyCurve, PAD_ORDER, getLearnSlot, setLearnSlot,
   findPadByNote, padCollisions, DEFAULT_PAD_CHANNEL, DEFAULT_KEYS_CHANNEL,
@@ -77,15 +68,17 @@ import { openSoundBrowser, openKitBrowser } from './sound-browser.js';
 import { openTrackPopover, refreshTrackPopover, closeTrackPopover } from './track-popover.js';
 import { esc } from './esc.js';
 import { createKnobsUi } from './knobs.js';
+import { activePattern, getBpm, getBeats, getBars, getTotalSteps, slotSteps, patternStepCount, arrangeBarCount, reloadArrangerLanes, arrangeContentBars, persist, updateProjectNote } from './project-core.js';
+import { createProjectFiles } from './project-files.js';
+import { createMetronomeUi } from './metronome-ui.js';
 import { createPadEditors } from './pad-editors.js';
 import { S, imported } from './state.js';
 import {
-  assetPill, midiPill, knobsEl, joyDot, joyReadout, joyBox, stickXSel, stickYSel,
+  midiPill, joyDot, joyReadout, joyBox, stickXSel, stickYSel,
   stickXSrcSel, stickYccInput, stickLearnBtn, stickSpringX, stickSpringY,
   stickXSlider, stickYSlider, stickHint, octLabel, bankLabel, playBtn, stopBtn,
   bpmInput, swingInput, swingVal, sigSelect, barsSelect, captureBtn,
-  recordModeSelect, metroGroupEl, metroBtn, metroDotsEl, staffViewBtn,
-  projectNote, projectExportBtn, projectImportBtn, projectFileInput, padsEl,
+  recordModeSelect, projectNote, projectExportBtn, projectImportBtn, projectFileInput, padsEl,
   gridEl, stepEditorEl, velInput, velVal, keyboardEl, keysInst, kitABtn, kitBBtn,
   keysCurveSel, keysRepeatBtn, repeatRateSel, keysArpBtn, arpModeSel, arpRateSel,
   arpOctavesSel, arpLatchInput, perfDrawerEl, perfStateEl, padEditorsEl,
@@ -99,9 +92,7 @@ import {
 import {
   loadKeysInstrumentPref, saveKeysInstrumentPref, loadKeysCurvePref,
   saveKeysCurvePref, saveKeysPerformPref, saveRecordModePref,
-  saveMetronomePrefs, saveGridViewPrefs,
 } from './prefs.js';
-import { normalizeMetronomePrefs } from '../sequencer/metronome.js';
 import { mbzAsset, theory, chordCtx, proveAssets } from './assets.js';
 import {
   ARP_GATE, REPEAT_GATE, buildArpSequence, createPerformClock,
@@ -134,134 +125,6 @@ function pushMidiLog(text) {
   if (midiMonitorEl) midiMonitorEl.textContent = `midi: ${midiLog.join(' · ')}`;
 }
 
-function activePattern() { return getActivePattern(S.project); }
-
-// ---------- arrangement timeline (one slot = one bar) ----------
-function slotSteps() { return stepsPerBar(getBeats()); }
-function patternStepCount(pat) { return totalSteps(pat?.bars || 1, getBeats()); }
-function arrangeBarCount() {
-  return arrangementBars(S.project);
-}
-function laneSlotsFromProject(length) {
-  return arrangerLanesToSlots(S.project.arranger, length || arrangeBarCount());
-}
-function reloadArrangerLanes() {
-  S.arrangerLanes = laneSlotsFromProject(arrangeBarCount());
-}
-
-function resizeSlotArray(slots, length) {
-  return Array.from({ length }, (_, i) => slots?.[i] || '');
-}
-
-/** One past the last painted bar, ignoring trailing rests. */
-function arrangeContentBars() {
-  return S.arrangerLanes.reduce((max, lane) => {
-    let end = 0;
-    lane.slots.forEach((value, index) => {
-      if (value) end = index + 1;
-    });
-    return Math.max(max, end);
-  }, 0);
-}
-
-function persist() {
-  const longest = S.arrangerLanes.reduce(
-    (max, lane) => Math.max(max, lane.slots?.length || 0),
-    0,
-  );
-  const bars = normalizeArrangeBars(longest || arrangeBarCount() || 1);
-  S.arrangerLanes = S.arrangerLanes.map((lane) => ({
-    ...lane,
-    slots: resizeSlotArray(lane.slots, bars),
-  }));
-  S.project.arrangeBars = bars;
-  S.project.arranger = arrangerSlotsToLanes(S.arrangerLanes);
-  saveMbzProject(S.project);
-  updateProjectNote();
-}
-function updateProjectNote() {
-  const pat = activePattern();
-  const mode = S.project.playMode === 'song' ? 'song' : 'live';
-  const queued = S.queuedPatternId
-    ? ` → ${S.project.patterns.find((p) => p.id === S.queuedPatternId)?.name || '?'}`
-    : '';
-  projectNote.textContent = `project: magicbeatz-v6 bpm ${S.project.bpm} · ${mode} · ${pat?.name || '?'}${queued}${imported ? ' imported from suite' : ''}`;
-}
-
-// ---------- S.project files (export / import) ----------
-
-/** Clear edit + playback UI that must not survive swapping the S.project. */
-function resetProjectUiForImport() {
-  // Stop cleanly first: transport callbacks resolve against the live S.project.
-  if (transport.isRunning()) onTransportStopped();
-  else cancelCountIn();
-  transport.stop();
-  S.playbackUiActive = false;
-  S.capturing = false;
-  S.recordBuffer = [];
-  setPlaying(false);
-  S.queuedPatternId = null;
-  S.songPlayingPatternIds = new Set();
-  S.renamePatternId = null;
-  S.trackPopoverId = null;
-  closeTrackPopover({ notify: false });
-  S.arrangePaint = null;
-  S.launchPads = false;
-  S.selectedCell = null;
-  S.takeSnapshot = null;
-  S.lastTake = null;
-  S.capturePass = 0;
-  S.captureNotes = 0;
-  updateUndoButton();
-}
-
-/** Download every Grid + both timelines as a JSON file. */
-function exportProjectFile() {
-  persist();
-  const name = projectFileName(S.project);
-  const blob = new Blob([stringifyProjectFile(S.project)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.hidden = true;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Give the download a turn to start before releasing the blob URL.
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setGridNotice(`exported ${name}`);
-}
-
-/** Replace the open S.project from a user-picked JSON file. */
-async function importProjectFile(file) {
-  if (!file) return;
-  let nextProject;
-  try {
-    nextProject = parseProjectFile(await file.text());
-  } catch (err) {
-    // Validation runs before any state changes, so a bad file is harmless.
-    setGridNotice(`import failed: ${err?.message || 'unreadable file'}`, 8000);
-    return;
-  }
-  resetProjectUiForImport();
-  S.project = nextProject;
-  reloadArrangerLanes();
-  refreshPatternViews();
-  const { grids, bars } = summarizeProject(S.project);
-  setGridNotice(`imported ${grids} grid${grids === 1 ? '' : 's'} · ${bars} bars`, 6000);
-}
-
-function getBpm() { return clampBpm(parseInt(bpmInput.value, 10) || 120); }
-function getBeats() { return beatsFromTimeSignature(S.project.timeSignature); }
-function getBars() { return Math.min(4, Math.max(1, activePattern()?.bars || 1)); }
-function getTotalSteps() {
-  if (S.project.playMode === 'song') {
-    // Song mode: the explicit timeline is one long loop, including rests.
-    return arrangeBarCount() * slotSteps();
-  }
-  return patternStepCount(activePattern());
-}
 
 /** Clear the playhead from whichever grid view is mounted (steps or staves). */
 function clearPlayheadMarks() {
@@ -464,6 +327,10 @@ const transport = createStepTransport({
   },
 });
 
+const metroUi = createMetronomeUi({ getBpm, renderGrid, updateVelocityUi });
+const { renderMetronome, renderGridViewButton, scheduleMetronomeBeat, fireMetronomeClick, clearMetronomeLights, silencePendingClicks, startCountIn, cancelCountIn } = metroUi;
+const projectFiles = createProjectFiles({ transport, onTransportStopped, cancelCountIn, setPlaying, updateUndoButton, setGridNotice, refreshPatternViews });
+
 function setPlaying(playing) {
   playBtn.disabled = playing;
   stopBtn.disabled = !playing;
@@ -473,125 +340,6 @@ function setPlaying(playing) {
 // ---------- metronome + count-in ----------
 
 // ---------- grid view (steps ⇄ staff) ----------
-
-/** Paint the staff toggle + the grid pane's view flag (called from renderGrid). */
-function renderGridViewButton() {
-  const on = S.gridView === 'staff';
-  if (staffViewBtn) {
-    staffViewBtn.classList.toggle('is-on', on);
-    staffViewBtn.setAttribute('aria-pressed', String(on));
-    staffViewBtn.title = on
-      ? 'Staff view on — click for the step grid'
-      : 'Staff view — one staff per instrument, notes placed by pitch';
-  }
-  gridEl.classList.toggle('is-staff-view', on);
-  gridEl.setAttribute('aria-label', on ? 'Staff view — read-only notation' : 'Step sequencer');
-}
-
-/** Paint the mute button + one light per beat of the current signature. */
-function renderMetronome() {
-  const beats = getBeats();
-  if (metroDotsEl && S.metroDotCount !== beats) {
-    metroDotsEl.innerHTML = '';
-    for (let i = 0; i < beats; i += 1) {
-      const dot = document.createElement('i');
-      dot.className = `mbz-metro-dot${i === 0 ? ' is-accent' : ''}`;
-      dot.dataset.beat = String(i);
-      metroDotsEl.appendChild(dot);
-    }
-    S.metroDotCount = beats;
-  }
-  if (metroBtn) {
-    metroBtn.classList.toggle('is-on', S.metronomePrefs.enabled);
-    metroBtn.setAttribute('aria-pressed', String(S.metronomePrefs.enabled));
-    metroBtn.title = S.metronomePrefs.enabled
-      ? 'Metronome click on — click to mute'
-      : 'Metronome muted — click to unmute';
-  }
-  metroGroupEl?.classList.toggle('is-muted', !S.metronomePrefs.enabled);
-}
-
-function paintMetronomeBeat(beatIndex) {
-  if (!metroDotsEl) return;
-  const dots = metroDotsEl.children;
-  for (let i = 0; i < dots.length; i += 1) {
-    dots[i].classList.toggle('is-lit', i === beatIndex);
-  }
-}
-
-/** Light the beat on the audio clock, same compensation as the playheads. */
-function scheduleMetronomeBeat(when, beatIndex) {
-  const delay = Math.max(0, (when - getAudioContext().currentTime) * 1000 - 8);
-  window.setTimeout(() => {
-    if (!S.playbackUiActive) return;
-    paintMetronomeBeat(beatIndex);
-  }, delay);
-}
-
-function clearMetronomeLights() {
-  metroDotsEl?.querySelectorAll('.mbz-metro-dot.is-lit').forEach((dot) => dot.classList.remove('is-lit'));
-}
-
-/** One click, tracked so muting can silence an already-scheduled envelope. */
-function fireMetronomeClick(when, accent) {
-  try {
-    const ctx = getAudioContext();
-    S.liveClicks = S.liveClicks.filter((c) => c.until > ctx.currentTime);
-    const handle = playMetronomeClick(when, { accent });
-    if (handle) S.liveClicks.push(handle);
-  } catch { /* offline or no gesture yet */ }
-}
-
-/** Muting kills clicks already handed to the audio clock (lookahead window). */
-function silencePendingClicks() {
-  if (!S.liveClicks.length) return;
-  const now = getAudioContext().currentTime;
-  for (const { gain } of S.liveClicks) {
-    try {
-      const g = gain.gain;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(g.value, now);
-      g.linearRampToValueAtTime(0, now + 0.005);
-    } catch { /* ignore */ }
-  }
-  S.liveClicks = [];
-}
-
-/**
- * One bar of count-in: clicks + lights, then the transport starts exactly on
- * the last beat. Returns that absolute AudioContext time (the downbeat).
- */
-function startCountIn() {
-  const ctx = ensureAudio();
-  const bpm = getBpm();
-  const beats = getBeats();
-  const startAt = ctx.currentTime + 0.08; // small pre-roll so click 1 is never late
-  const plan = countInClickPlan(startAt, bpm, beats, COUNT_IN_BARS);
-  const endsAt = startAt + countInSeconds(bpm, beats, COUNT_IN_BARS);
-
-  metroGroupEl?.classList.add('is-count-in');
-  clearMetronomeLights();
-  for (const click of plan) {
-    if (S.metronomePrefs.enabled) fireMetronomeClick(click.when, click.accent);
-    scheduleMetronomeBeat(click.when, click.beatIndex);
-  }
-
-  const timerId = window.setTimeout(() => {
-    metroGroupEl?.classList.remove('is-count-in');
-    S.countInState = null;
-  }, Math.max(0, (endsAt - ctx.currentTime) * 1000));
-
-  S.countInState = { endsAt, beats, timerId };
-  return endsAt;
-}
-
-function cancelCountIn() {
-  if (!S.countInState) return;
-  if (S.countInState.timerId != null) window.clearTimeout(S.countInState.timerId);
-  S.countInState = null;
-  metroGroupEl?.classList.remove('is-count-in');
-  clearMetronomeLights();
-}
 
 /**
  * Arm the recorder: one-level undo snapshot, fresh buffer, pass counter.
@@ -3325,19 +3073,6 @@ document.querySelector('[data-grid-undo]').addEventListener('click', () => {
   setGridNotice(
     `undo take: rolled back${res.removed ? ` · dropped ${res.removed} row${res.removed === 1 ? '' : 's'}` : ''}`,
   );
-});
-metroBtn?.addEventListener('click', () => {
-  S.metronomePrefs = normalizeMetronomePrefs({ enabled: !S.metronomePrefs.enabled });
-  saveMetronomePrefs(S.metronomePrefs);
-  if (!S.metronomePrefs.enabled) silencePendingClicks();
-  renderMetronome();
-});
-staffViewBtn?.addEventListener('click', () => {
-  S.gridView = S.gridView === 'staff' ? 'grid' : 'staff';
-  saveGridViewPrefs({ mode: S.gridView });
-  if (S.gridView === 'staff') S.trackPopoverId = null;
-  renderGrid();
-  updateVelocityUi();
 });
 document.querySelector('[data-grid-clear]').addEventListener('click', () => {
   const pat = activePattern();
