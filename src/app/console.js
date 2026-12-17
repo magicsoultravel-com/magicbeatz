@@ -7,7 +7,7 @@ import {
   clamp01,
   stepsPerBar, createEmptyPattern,
   DEFAULT_VELOCITY, STEPS_PER_BEAT,
-  createChannel,
+  createChannel, resizePatternSteps,
 } from '../sequencer/pattern.js';
 import {
   duplicatePattern,
@@ -68,7 +68,7 @@ import { S, imported } from './state.js';
 import {
   octLabel, bankLabel, playBtn, stopBtn,
   bpmInput, swingInput, swingVal, sigSelect, barsSelect, captureBtn,
-  recordModeSelect, projectNote, projectExportBtn, projectImportBtn, projectFileInput, padsEl,
+  recordModeSelect, projectNote, projectExportBtn, projectImportBtn, projectFileInput, padsEl, trackAddMenu,
   velInput, velVal, keyboardEl, keysInst, kitABtn, kitBBtn,
   keysCurveSel, keysRepeatBtn, repeatRateSel, keysArpBtn, arpModeSel, arpRateSel,
   arpOctavesSel, arpLatchInput, perfDrawerEl, perfStateEl, padEditorsEl,
@@ -79,9 +79,11 @@ import {
 } from './dom.js';
 import {
   loadKeysInstrumentPref, saveKeysInstrumentPref, loadKeysCurvePref,
-  saveKeysCurvePref, saveKeysPerformPref, saveRecordModePref,
+  saveKeysCurvePref, saveKeysPerformPref, saveRecordModePref, RECORD_MODES,
 } from './prefs.js';
 import { mbzAsset, theory, chordCtx, proveAssets } from './assets.js';
+import { resetMbzProject } from '../state/store.js';
+import { DEFAULT_KEYS_INSTRUMENT } from '../state/settings.js';
 
 const PITCH_LABELS = PITCH_ORDER;
 function pitchOct(midi) { return pitchOctFromMidi(midi); }
@@ -93,21 +95,21 @@ function clipColor(i) { return CLIP_COLORS[i % CLIP_COLORS.length]; }
 // ---------- note repeat + arpeggiator ----------
 const { renderKnobs, renderKnobPopoverValues, syncParamRegistry, paintKnobArc, applyKnobDrag } =
   createKnobsUi({ activePattern, syncControlsFromProject: (...x) => syncControlsFromProject(...x), syncFxStrip: (...x) => syncFxStrip(...x), persist, renderGrid: (...x) => renderGrid(...x) });
-const { renderPadEditors } = createPadEditors({ renderPads: () => renderPads(), padLabel: (...x) => padLabel(...x), pitchOct, PITCH_LABELS });
+const { renderPadEditors } = createPadEditors({ renderPads: () => renderPads(), padLabel: (...x) => padLabel(...x), pitchOct, PITCH_LABELS, applyBankKit: (...x) => applyBankKit(...x) });
 
 const metroUi = createMetronomeUi({ getBpm, renderGrid: (...x) => renderGrid(...x), updateVelocityUi: (...x) => updateVelocityUi(...x) });
 const { renderMetronome, renderGridViewButton, scheduleMetronomeBeat, fireMetronomeClick, clearMetronomeLights, silencePendingClicks, startCountIn, cancelCountIn } = metroUi;
 const playback = createPlayback({ fireMetronomeClick: (...x) => metroUi.fireMetronomeClick(...x), scheduleMetronomeBeat: (...x) => metroUi.scheduleMetronomeBeat(...x), startCountIn: () => metroUi.startCountIn(), cancelCountIn: () => metroUi.cancelCountIn(), clearMetronomeLights: () => metroUi.clearMetronomeLights(), setPlaying, setActivePattern: (...x) => setActivePattern(...x), renderSession: () => renderSession(), onTransportStopped: () => onTransportStopped(), renderGrid: () => renderGrid(), updateVelocityUi: () => updateVelocityUi(), setGridNotice: (...x) => setGridNotice(...x), uniqueTrackName: (...x) => uniqueTrackName(...x) });
-const { transport, clearPlayheads, beginTake, endTake, updateUndoButton, startPlayback } = playback;
+const { transport, clearPlayheads, beginTake, endTake, updateUndoButton, startPlayback, ensureKeyRow, updateArrangePosition } = playback;
 const projectFiles = createProjectFiles({ transport, onTransportStopped: (...x) => onTransportStopped(...x), cancelCountIn, setPlaying, updateUndoButton, setGridNotice: (...x) => setGridNotice(...x), refreshPatternViews: (...x) => refreshPatternViews(...x) });
 
 const { syncStickUI, setStickX, setStickY, paintStick, syncFxStrip } = createStickFx({ syncControlsFromProject: (...x) => syncControlsFromProject(...x), paintKnobArc, renderKnobs, renderKnobPopoverValues });
 const { auditionKey, refreshPerformClock, stopPerform, syncPerformControls, setPerformMode, releaseKey, renderKeyboard, clearKeyHighlight } = createPerformUi({});
-const { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform, flashPad } = createPads({ queuePattern: (...x) => queuePattern(...x), renderPadEditors, renderGrid: (...x) => renderGrid(...x), refreshPerformClock });
+const { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform, flashPad, applyBankKit } = createPads({ queuePattern: (...x) => queuePattern(...x), renderPadEditors, renderGrid: (...x) => renderGrid(...x), refreshPerformClock });
 createMidiIn({ queuePattern: (...x) => queuePattern(...x), auditionPad, auditionKey, flashPad, releaseKey, releasePadPerform, renderPads, renderPadEditors, renderKnobs, syncStickUI, paintStick, setStickX, setStickY, syncControlsFromProject: (...x) => syncControlsFromProject(...x), syncFxStrip, paintKnobArc, renderKnobPopoverValues });
 const { findChannel, trackName, setGridNotice, syncTrackRow, renderGrid } = createGrid({ renderGridViewButton, renderStepEditor: () => renderStepEditor(), openTrackEditor: (...args) => openTrackEditor(...args), updateVelocityUi: (...x) => updateVelocityUi(...x) });
-const { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack, uniqueTrackName } = createStepEditor({ findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews: (...x) => refreshPatternViews(...x), syncParamRegistry, renderKnobs, paintKnobArc });
-const { setActivePattern, queuePattern, renderSession, onTransportStopped, setPlayMode, refreshPatternViews } = createSession({ transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject: (...x) => syncControlsFromProject(...x), renderGrid: (...x) => renderGrid(...x), renderPads: (...x) => renderPads(...x), updateVelocityUi: (...x) => updateVelocityUi(...x), syncParamRegistry, renderKnobs });
+const { renderStepEditor, openTrackEditor, updateVelocityUi, addTrack, uniqueTrackName } = createStepEditor({ findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews: (...x) => refreshPatternViews(...x), syncParamRegistry, renderKnobs, paintKnobArc, trackName, ensureKeyRow });
+const { setActivePattern, queuePattern, renderSession, onTransportStopped, setPlayMode, refreshPatternViews } = createSession({ transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject: (...x) => syncControlsFromProject(...x), renderGrid: (...x) => renderGrid(...x), renderPads: (...x) => renderPads(...x), updateVelocityUi: (...x) => updateVelocityUi(...x), syncParamRegistry, renderKnobs, updateArrangePosition });
 
 
 

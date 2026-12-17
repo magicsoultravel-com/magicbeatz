@@ -18,7 +18,7 @@ import { defaultKitForBank } from '../audio/catalog.js';
 import { refreshKnobUIFromParams } from '../params/dispatch.js';
 
 export function createStepEditor(deps) {
-  const { findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews, syncParamRegistry, renderKnobs, paintKnobArc } = deps;
+  const { findChannel, setGridNotice, syncTrackRow, renderGrid, refreshPatternViews, syncParamRegistry, renderKnobs, paintKnobArc, trackName, ensureKeyRow } = deps;
 
 function stepToolButton(label, title, onClick) {
   const btn = document.createElement('button');

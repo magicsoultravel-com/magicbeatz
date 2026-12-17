@@ -1,15 +1,15 @@
 /** Step-grid UI: interactive rows, staff view, ruler, cell drag-and-drop. */
 import { S } from './state.js';
 import { gridEl, gridTitleEl, stepEditorEl } from './dom.js';
-import { activePattern, persist, patternStepCount } from './project-core.js';
+import { activePattern, persist, patternStepCount, getBeats } from './project-core.js';
 import { esc } from './esc.js';
-import { buildStaffGroups } from '../sequencer/staff.js';
+import { buildStaffGroups, layoutStaffGroup, staffRangeLabel, STAFF_COL_PITCH } from '../sequencer/staff.js';
 import { instrumentLabel } from '../audio/instruments.js';
-import { chordEntriesFor } from '../theory/chords.js';
-import { chordCtx } from './assets.js';
+import { chordEntriesFor, chordLabel } from '../theory/chords.js';
+import { chordCtx, theory } from './assets.js';
 import { closeTrackPopover, refreshTrackPopover } from './track-popover.js';
 import { DEFAULT_VELOCITY, STEPS_PER_BEAT } from '../sequencer/pattern.js';
-import { pitchLabel, moveStep, moveColumn } from '../sequencer/notes.js';
+import { pitchLabel, moveStep, moveColumn, columnNotes } from '../sequencer/notes.js';
 
 export function createGrid(deps) {
   const { renderGridViewButton, renderStepEditor, openTrackEditor, updateVelocityUi } = deps;

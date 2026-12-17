@@ -33,7 +33,7 @@ export function saveKeysPerformPref(prefs) {
 
 // Record mode: `overdub` layers passes, `replace` rewrites what you re-play.
 const RECORD_MODE_STORAGE = 'magicbeatz-record-mode-v1';
-const RECORD_MODES = ['overdub', 'replace'];
+export const RECORD_MODES = ['overdub', 'replace'];
 export function loadRecordModePref() {
   try {
     const raw = localStorage.getItem(RECORD_MODE_STORAGE);

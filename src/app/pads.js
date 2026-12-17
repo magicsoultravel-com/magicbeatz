@@ -190,5 +190,5 @@ function auditionPad(bankId, padNum, velocity = 0.85) {
 
   kitABtn?.addEventListener('click', () => chooseBankKit('A'));
   kitBBtn?.addEventListener('click', () => chooseBankKit('B'));
-  return { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform, flashPad };
+  return { padLabel, renderPadKits, renderPads, triggerPad, auditionPad, releasePadPerform, flashPad, applyBankKit };
 }

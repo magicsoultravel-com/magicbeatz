@@ -8,7 +8,7 @@ import { refreshKnobUIFromParams } from '../params/dispatch.js';
 import { resolveBinding } from '../params/coreParams.js';
 import { listParamsByGroup, PARAM_GROUPS } from '../params/registry.js';
 import { paramToNorm, normToParam } from '../params/scale.js';
-import { setLearnSlot } from '../pads/model.js';
+import { setLearnSlot, getLearnSlot } from '../pads/model.js';
 import { registerChannelGains } from '../params/coreParams.js';
 
 export function createKnobsUi(deps) {

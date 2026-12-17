@@ -5,12 +5,13 @@ import { esc } from './esc.js';
 import { chordNameOptions } from '../theory/chords.js';
 import { theory } from './assets.js';
 import { resolveKitOr, defaultKitForBank } from '../audio/catalog.js';
-import { instrumentLabel, drumVoiceLabel } from '../audio/instruments.js';
+import { instrumentLabel, drumVoiceLabel, resolveInstrument } from '../audio/instruments.js';
 import { savePadMap, padCollisions, setLearnSlot, DEFAULT_PAD_CHANNEL } from '../pads/model.js';
+import { ensureSample } from '../audio/sampler.js';
 import { openSoundBrowser, openKitBrowser } from './sound-browser.js';
 
 export function createPadEditors(deps) {
-  const { renderPads: renderPadsDep, padLabel, pitchOct, PITCH_LABELS } = deps;
+  const { renderPads: renderPadsDep, padLabel, pitchOct, PITCH_LABELS, applyBankKit } = deps;
   const renderPads = () => renderPadsDep();
 
 function padVoiceField(entry, bankId) {

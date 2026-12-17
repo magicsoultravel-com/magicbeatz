@@ -388,5 +388,5 @@ function flushCaptureUi() {
   }, 0);
 }
 
-  return { transport, clearPlayheads, beginTake, endTake, updateUndoButton, startPlayback, commitCapture, ensureDrumRow, ensureKeyRow };
+  return { transport, clearPlayheads, beginTake, endTake, updateUndoButton, startPlayback, commitCapture, ensureDrumRow, ensureKeyRow, updateArrangePosition };
 }

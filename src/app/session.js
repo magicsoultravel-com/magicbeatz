@@ -18,7 +18,7 @@ const MAX_CLIP_PATTERNS = 16;
 function clipColor(i) { return CLIP_COLORS[i % CLIP_COLORS.length]; }
 
 export function createSession(deps) {
-  const { transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject, renderGrid, renderPads, updateVelocityUi, syncParamRegistry, renderKnobs } = deps;
+  const { transport, cancelCountIn, clearPlayheads, clearMetronomeLights, setPlaying, endTake, syncControlsFromProject, renderGrid, renderPads, updateVelocityUi, syncParamRegistry, renderKnobs, updateArrangePosition } = deps;
 
 function patternIsSounding(patternId) {
   if (S.project.playMode === 'song' && S.playbackUiActive) {
@@ -342,7 +342,7 @@ function syncArrangeLenMenu(len) {
 
 function setArrangeLenMenuOpen(open) {
   if (!arrangeLenMenu || !arrangePosEl) return;
-  if (open) syncArrangeLenMenu(Math.max(arrangeBarCount(), ...arrangerLanes.map((lane) => lane.slots.length)));
+  if (open) syncArrangeLenMenu(Math.max(arrangeBarCount(), ...S.arrangerLanes.map((lane) => lane.slots.length)));
   arrangeLenMenu.hidden = !open;
   arrangePosEl.setAttribute('aria-expanded', String(open));
 }
@@ -358,7 +358,7 @@ function restartSongLoop() {
 /** Grow or shrink the canvas to 16 / 32 / 64 bars without changing tile size. */
 function setArrangeBarCount(value) {
   const next = normalizeArrangeBars(value);
-  const current = Math.max(arrangeBarCount(), ...arrangerLanes.map((lane) => lane.slots.length));
+  const current = Math.max(arrangeBarCount(), ...S.arrangerLanes.map((lane) => lane.slots.length));
   setArrangeLenMenuOpen(false);
   if (next === current) return;
   if (next < arrangeContentBars()) return;
